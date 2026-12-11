@@ -3,7 +3,7 @@
 Todo lo necesario para publicar Pulso en Google Play: textos de la ficha, gráficos y las respuestas de cada formulario de Play Console.
 
 - Paquete: `com.angelzxz1.pulso` (no se puede cambiar después de la primera subida).
-- Política de privacidad: `https://<tu-sitio>/privacidad`. La página está en `public/privacidad.html` y se publica con la web en Cloudflare.
+- Política de privacidad: `https://pulsotracker.com/privacidad`. La página está en `public/privacidad.html` y se publica con la web en Cloudflare.
 
 ---
 
@@ -76,13 +76,13 @@ Pulso es una app independiente. No está afiliada, respaldada ni patrocinada por
 
 **Correo de contacto:** Play Console lo pide en "Detalles de contacto" y se muestra en la ficha. Puedes usar uno creado solo para la app.
 
-**Sitio web (opcional):** la URL de la web en Cloudflare.
+**Sitio web:** `https://pulsotracker.com`
 
 ## 4. Formularios de "Contenido de la app"
 
 | Formulario | Respuesta |
 |---|---|
-| Política de privacidad | `https://<tu-sitio>/privacidad` |
+| Política de privacidad | `https://pulsotracker.com/privacidad` |
 | Anuncios | No contiene anuncios |
 | Acceso a la app | Toda la funcionalidad está disponible sin restricciones (no hay inicio de sesión) |
 | Clasificación de contenido | Categoría: "Utilidad, productividad, comunicación u otra". Responder **No** a todo (violencia, sexo, lenguaje, drogas, apuestas, interacción entre usuarios, compartir ubicación, compras digitales). Resultado esperado: apta para todos (PEGI 3 / Everyone) |

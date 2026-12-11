@@ -11,6 +11,7 @@ La fuente de verdad es [`ESPECIFICACION.md`](ESPECIFICACION.md); las capturas es
 |---|---|
 | Nombre | Pulso |
 | Subtítulo en tiendas | Vida y reloj para tu mesa |
+| Web | https://pulsotracker.com (Cloudflare Pages: build `npm run build`, salida `dist`; cada push a `main` publica) |
 | Identificador (Android `applicationId` / iOS Bundle ID) | `com.angelzxz1.pulso` — **no cambiarlo** después de la primera subida a las tiendas |
 
 No usar "Magic", "MTG" ni otras marcas de Wizards of the Coast en el nombre ni en el ícono.
@@ -105,7 +106,7 @@ npm run store:assets      # regenera ícono, gráfico destacado y capturas en st
 - La versión sale de `package.json` (`version`); `versionCode` = MAYOR·10000 + MENOR·100 + PARCHE.
 - La firma usa `android/keystore.properties` + `android/pulso-upload.jks`, **fuera de Git: hay que respaldarlos**.
 - Textos de la ficha, gráficos y respuestas de Play Console: [`store/play/README.md`](store/play/README.md).
-- Política de privacidad: `public/privacidad.html`, publicada en `/privacidad`.
+- Política de privacidad: `public/privacidad.html`, publicada en https://pulsotracker.com/privacidad.
 
 ## Pendiente
 
