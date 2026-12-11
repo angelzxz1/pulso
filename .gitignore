@@ -5,3 +5,8 @@ test-results
 playwright-report
 *.local
 *.tsbuildinfo
+
+# Firma de Android: nunca subir la clave ni sus contraseñas
+*.jks
+*.keystore
+keystore.properties

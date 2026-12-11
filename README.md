@@ -94,6 +94,19 @@ cd android && ./gradlew assembleDebug     # APK en android/app/build/outputs/apk
 npx cap run android                       # compila e instala en el emulador o teléfono conectado
 ```
 
+### Release para Google Play
+
+```bash
+npm run android:release   # .aab firmado en android/app/build/outputs/bundle/release/
+npm run android:apk       # APK firmado de release (para probar en un dispositivo)
+npm run store:assets      # regenera ícono, gráfico destacado y capturas en store/play/
+```
+
+- La versión sale de `package.json` (`version`); `versionCode` = MAYOR·10000 + MENOR·100 + PARCHE.
+- La firma usa `android/keystore.properties` + `android/pulso-upload.jks`, **fuera de Git: hay que respaldarlos**.
+- Textos de la ficha, gráficos y respuestas de Play Console: [`store/play/README.md`](store/play/README.md).
+- Política de privacidad: `public/privacidad.html`, publicada en `/privacidad`.
+
 ## Pendiente
 
 - **iOS:** la carpeta `ios/` existe, pero `cap sync ios` necesita macOS (en Windows falla al crear symlinks). En una Mac: `npm run cap:sync && npx cap open ios`.

@@ -27,6 +27,8 @@ export default defineConfig({
       workbox: {
         globPatterns: ['**/*.{js,css,html,svg,png}', '**/*-latin-*.woff2'],
         navigateFallback: 'index.html',
+        // La política de privacidad es una página aparte, no parte de la app.
+        navigateFallbackDenylist: [/^\/privacidad/],
       },
     }),
   ],

@@ -99,3 +99,9 @@ test.describe('tablet', () => {
     await expect(page.getByLabel('Vida de Jugador 1: 39')).toBeVisible();
   });
 });
+
+test('la política de privacidad está publicada', async ({ page }) => {
+  await page.goto('/privacidad.html');
+  await expect(page.getByRole('heading', { name: 'Política de privacidad de Pulso' })).toBeVisible();
+  await expect(page.getByText('Pulso no recoge, no envía y no comparte ningún dato personal.')).toBeVisible();
+});

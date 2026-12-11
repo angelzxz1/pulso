@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<!-- Fuente de la imagen destacada de Google Play (1024×500). Se renderiza con: node scripts/store-assets.mjs -->
+<html lang="es">
+<head>
+<meta charset="UTF-8" />
+<style>
+  @font-face { font-family: 'Inter'; font-weight: 600; src: url('../../node_modules/@fontsource/inter/files/inter-latin-600-normal.woff2'); }
+  @font-face { font-family: 'Space Grotesk'; font-weight: 700; src: url('../../node_modules/@fontsource/space-grotesk/files/space-grotesk-latin-700-normal.woff2'); }
+  html, body { margin: 0; width: 1024px; height: 500px; background: #0E0F11; overflow: hidden; }
+  .wrap { display: flex; align-items: center; gap: 64px; height: 100%; padding: 0 88px; box-sizing: border-box; }
+  .grid { display: grid; grid-template-columns: 120px 120px; gap: 16px; flex: none; }
+  .tile { width: 120px; height: 120px; border-radius: 28px; background: #17191C; border: 6px solid #2A2D33; box-sizing: border-box; display: grid; place-items: center; }
+  .tile.on { border-color: #5B8CFF; background: rgb(34, 43, 64); }
+  .dot { width: 40px; height: 40px; border-radius: 50%; }
+  h1 { font: 700 112px/1 'Space Grotesk', sans-serif; color: #F4F5F7; margin: 0 0 18px; letter-spacing: -.02em; }
+  p { font: 600 34px/1.25 'Inter', sans-serif; color: #C9CDD4; margin: 0; }
+</style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="grid">
+      <div class="tile on"><div class="dot" style="background:#5B8CFF"></div></div>
+      <div class="tile"><div class="dot" style="background:#F0A23B"></div></div>
+      <div class="tile"><div class="dot" style="background:#3CC4A0"></div></div>
+      <div class="tile"><div class="dot" style="background:#E36D9A"></div></div>
+    </div>
+    <div>
+      <h1>Pulso</h1>
+      <p>Vida y reloj<br />para tu mesa</p>
+    </div>
+  </div>
+</body>
+</html>
