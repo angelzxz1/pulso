@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
 
-    <!-- MTG Table solo tiene tema oscuro: fondo #0E0F11 y barras del sistema oscuras con íconos claros. -->
+    <!-- Pulso solo tiene tema oscuro: fondo #0E0F11 y barras del sistema oscuras con íconos claros. -->
     <color name="mtgBackground">#0E0F11</color>
 
     <!-- Base application theme. -->

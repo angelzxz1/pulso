@@ -1,9 +1,19 @@
-# MTG Table
+# Pulso
 
-Reloj por jugador + contador de partida para Magic: The Gathering (Commander, 2 a 6 jugadores).
+**Vida y reloj para tu mesa.** Reloj por jugador + contador de partida para juegos de cartas coleccionables, pensado para Commander (2 a 6 jugadores). Compatible con partidas de Magic: The Gathering; no está afiliada a Wizards of the Coast.
 Web (PWA, funciona sin internet) y app Android / iOS con Capacitor, desde un solo código.
 
-La fuente de verdad es [`ESPECIFICACION.md`](ESPECIFICACION.md); las capturas están en `MTG-Table-disenos.pdf`.
+La fuente de verdad es [`ESPECIFICACION.md`](ESPECIFICACION.md); las capturas están en `MTG-Table-disenos.pdf`. Esos documentos usan el nombre provisional "MTG Table"; la app se llama **Pulso**.
+
+## Nombre e identificador
+
+| | |
+|---|---|
+| Nombre | Pulso |
+| Subtítulo en tiendas | Vida y reloj para tu mesa |
+| Identificador (Android `applicationId` / iOS Bundle ID) | `com.angelzxz1.pulso` — **no cambiarlo** después de la primera subida a las tiendas |
+
+No usar "Magic", "MTG" ni otras marcas de Wizards of the Coast en el nombre ni en el ícono.
 
 ## Stack
 

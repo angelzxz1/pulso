@@ -1,7 +1,7 @@
 <?xml version='1.0' encoding='utf-8'?>
 <resources>
-    <string name="app_name">MTG Table</string>
-    <string name="title_activity_main">MTG Table</string>
-    <string name="package_name">app.mtgtable</string>
-    <string name="custom_url_scheme">app.mtgtable</string>
+    <string name="app_name">Pulso</string>
+    <string name="title_activity_main">Pulso</string>
+    <string name="package_name">com.angelzxz1.pulso</string>
+    <string name="custom_url_scheme">com.angelzxz1.pulso</string>
 </resources>

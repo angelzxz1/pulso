@@ -1,8 +1,8 @@
 import type { CapacitorConfig } from '@capacitor/cli';
 
 const config: CapacitorConfig = {
-  appId: 'app.mtgtable',
-  appName: 'MTG Table',
+  appId: 'com.angelzxz1.pulso',
+  appName: 'Pulso',
   webDir: 'dist',
   backgroundColor: '#0E0F11',
   android: { backgroundColor: '#0E0F11' },

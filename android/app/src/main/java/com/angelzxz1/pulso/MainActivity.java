@@ -1,4 +1,4 @@
-package app.mtgtable;
+package com.angelzxz1.pulso;
 
 import android.os.Bundle;
 import androidx.activity.EdgeToEdge;

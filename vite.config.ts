@@ -9,9 +9,9 @@ export default defineConfig({
       registerType: 'autoUpdate',
       includeAssets: ['icon.svg'],
       manifest: {
-        name: 'MTG Table',
-        short_name: 'MTG Table',
-        description: 'Reloj y contador para partidas de Magic: The Gathering',
+        name: 'Pulso',
+        short_name: 'Pulso',
+        description: 'Vida y reloj para tu mesa',
         lang: 'es',
         display: 'standalone',
         orientation: 'any',

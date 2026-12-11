@@ -50,7 +50,7 @@ export const useApp = create<AppState>()(
       roll: (kind, result) => set({ dice: applyRoll(get().dice, kind, result) }),
     }),
     {
-      name: 'mtg-table',
+      name: 'pulso',
       version: 1,
       storage: createJSONStorage(() => appStorage),
       partialize: ({ game, settings, seats, dice }) => ({ game, settings, seats, dice }),

@@ -8,10 +8,10 @@ def androidxJunitVersion = rootProject.ext.androidxJunitVersion
 def androidxEspressoCoreVersion = rootProject.ext.androidxEspressoCoreVersion
 
 android {
-    namespace = "app.mtgtable"
+    namespace = "com.angelzxz1.pulso"
     compileSdk = rootProject.ext.compileSdkVersion
     defaultConfig {
-        applicationId "app.mtgtable"
+        applicationId "com.angelzxz1.pulso"
         minSdkVersion rootProject.ext.minSdkVersion
         versionCode 1
         versionName "1.0"
