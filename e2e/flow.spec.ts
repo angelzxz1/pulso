@@ -70,3 +70,32 @@ test('no existen controles de turno', async ({ page }) => {
     await expect(page.getByText(t, { exact: true })).toHaveCount(0);
   }
 });
+
+test('tocar cualquier parte del cuadro corre o pausa el reloj (teléfono)', async ({ page }) => {
+  await page.getByRole('button', { name: 'Empezar partida' }).click();
+  const tile = page.getByRole('region', { name: 'Jugador 1' });
+  // Zona de chips (debajo de −/+), fuera del botón de la zona de reloj.
+  const box = (await tile.boundingBox())!;
+  const chipsY = (await tile.getByRole('button', { name: 'Contadores y maná' }).boundingBox())!.y - 14;
+  await page.mouse.click(box.x + box.width / 2, chipsY);
+  await expect(page.getByRole('button', { name: 'Pausar el reloj de Jugador 1' })).toBeVisible();
+  await page.mouse.click(box.x + box.width / 2, chipsY);
+  await expect(page.getByText('En pausa')).toBeVisible();
+  // −/+ y "Contadores y maná" no tocan el reloj.
+  await page.getByRole('button', { name: 'Sumar 1 de vida a Jugador 1' }).click();
+  await expect(page.getByText('En pausa')).toBeVisible();
+});
+
+test.describe('tablet', () => {
+  test.use({ viewport: { width: 1180, height: 820 } });
+  test('tocar la vida o el nombre corre o pausa el reloj', async ({ page }) => {
+    await page.getByRole('button', { name: 'Empezar partida' }).click();
+    await page.getByLabel('Vida de Jugador 1: 40').click();
+    await expect(page.getByRole('button', { name: 'Pausar el reloj de Jugador 1' })).toBeVisible();
+    await page.getByRole('region', { name: 'Jugador 1' }).getByText('Jugador 1', { exact: true }).click();
+    await expect(page.getByText('En pausa')).toBeVisible();
+    await page.getByRole('button', { name: 'Restar 1 de vida a Jugador 1' }).click();
+    await expect(page.getByText('En pausa')).toBeVisible();
+    await expect(page.getByLabel('Vida de Jugador 1: 39')).toBeVisible();
+  });
+});

@@ -115,3 +115,4 @@ button.zone:active { background: none; }
 .alert { color: var(--alert); }
 .dot { width: 8px; height: 8px; border-radius: 50%; flex: none; }
 .right .chips { height: auto; flex-wrap: wrap; }
+.tappable { cursor: pointer; }

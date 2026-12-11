@@ -50,6 +50,7 @@ e2e/            pruebas de Playwright
 ## Otras decisiones tomadas al implementar
 
 - **Fondo teñido:** se usa la fórmula de §4 (`round(c × 0.16 + base × 0.84)`). Para el azul da `rgb(34, 43, 64)`; el ejemplo del MD dice `66`, que no sale de la fórmula.
+- **Zona táctil del reloj = todo el cuadro** (cambio pedido después de la spec): tocar cualquier parte del cuadro corre o pausa su reloj, en teléfono y en tablet. Solo quedan fuera los botones −/+ (y la fila que los contiene, para evitar toques por error) y "Contadores y maná". Esto reemplaza lo de §8, donde en tablet solo la columna derecha era la zona del reloj.
 - **Tablet:** se detecta por viewport (lado corto ≥ 700 px y horizontal). Una tablet en vertical usa el layout de teléfono.
 - **Fila de arriba:** se gira el contenedor de la fila 180° y su orden del DOM se invierte, para que en pantalla quede izq → der como en la tabla de §8.
 - **Chips:** el `+N` se calcula midiendo el ancho real de los chips.

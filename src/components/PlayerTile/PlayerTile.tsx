@@ -1,5 +1,5 @@
 import { useNavigate } from 'react-router-dom';
-import type { CSSProperties } from 'react';
+import type { CSSProperties, MouseEvent } from 'react';
 import { ALERT_MS, barFraction, formatClock, playerClockNow, totalClockMs } from '../../logic/clock';
 import { tintedBackground } from '../../logic/color';
 import { COMMANDER_ALERT, adjustLife, tableChips } from '../../logic/counters';
@@ -60,7 +60,19 @@ export function PlayerTile({ game, player, variant, now, lifeSize }: Props) {
   );
   const openPanel = () => nav(`/jugador/${player.id}`);
   const chips = tableChips(player);
-  const tileCls = `${s.tile} ${running ? s.active : ''}`;
+  const tileCls = `${s.tile} ${running ? s.active : ''} ${hasClock ? s.tappable : ''}`;
+
+  /**
+   * Tocar cualquier parte del cuadro corre o pausa su reloj, salvo los botones
+   * (−/+ y "Contadores y maná") y la fila de −/+, para no activarlo por error.
+   * La zona de reloj sigue siendo un <button> para el teclado y los lectores de pantalla.
+   */
+  const onTileClick = (e: MouseEvent<HTMLElement>) => {
+    if (!hasClock) return;
+    const target = e.target as HTMLElement;
+    if (target.closest(`button, .${s.pm}`)) return;
+    tap(player.id);
+  };
 
   if (variant === 'tablet') {
     const rivals = game.players.filter((p) => p.id !== player.id);
@@ -97,7 +109,7 @@ export function PlayerTile({ game, player, variant, now, lifeSize }: Props) {
       </>
     );
     return (
-      <section className={tileCls} data-variant="tablet" style={style} aria-label={player.name}>
+      <section className={tileCls} data-variant="tablet" style={style} aria-label={player.name} onClick={onTileClick}>
         <div className={s.left}>
           <span className={s.name}>{player.name}</span>
           <div className={s.tabletLifeRow}>
@@ -136,7 +148,7 @@ export function PlayerTile({ game, player, variant, now, lifeSize }: Props) {
   );
 
   return (
-    <section className={tileCls} data-variant={variant} style={style} aria-label={player.name}>
+    <section className={tileCls} data-variant={variant} style={style} aria-label={player.name} onClick={onTileClick}>
       {hasClock ? (
         <button className={s.zone} onClick={() => tap(player.id)} aria-label={zoneLabel} aria-pressed={running}>
           {zoneInner}
