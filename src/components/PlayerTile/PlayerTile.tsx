@@ -1,0 +1,164 @@
+import { useNavigate } from 'react-router-dom';
+import type { CSSProperties } from 'react';
+import { ALERT_MS, barFraction, formatClock, playerClockNow, totalClockMs } from '../../logic/clock';
+import { tintedBackground } from '../../logic/color';
+import { COMMANDER_ALERT, adjustLife, tableChips } from '../../logic/counters';
+import type { TileVariant } from '../../logic/layout';
+import type { Game, Player } from '../../logic/types';
+import { useApp } from '../../state/store';
+import { Chips } from '../Chips';
+import { HoldButton } from '../HoldButton';
+import s from './PlayerTile.module.css';
+
+interface Props {
+  game: Game;
+  player: Player;
+  variant: TileVariant;
+  now: number;
+  /** Tamaño de vida para cuadros grandes (140 con 2 jugadores, 120 en el ancho de 3). */
+  lifeSize?: number;
+}
+
+export function PlayerTile({ game, player, variant, now, lifeSize }: Props) {
+  const tap = useApp((st) => st.tap);
+  const updatePlayer = useApp((st) => st.updatePlayer);
+  const nav = useNavigate();
+
+  const hasClock = game.settings.clockMode !== 'none';
+  const running = game.runningPlayerId === player.id;
+  const ms = playerClockNow(game, player, now);
+  const alert = ms < ALERT_MS;
+  const frac = barFraction(ms, totalClockMs(game.settings));
+
+  const style = {
+    '--pc': player.color,
+    '--tint': tintedBackground(player.color),
+    ...(lifeSize ? { '--life': `${lifeSize}px` } : {}),
+  } as CSSProperties;
+
+  const clockCls = `${s.clock} ${alert ? s.clockAlert : running ? s.clockRun : ''}`;
+  const barCls = `${s.barFill} ${alert ? s.barAlert : running ? s.barRun : ''}`;
+  const clockText = <span className={clockCls} aria-hidden="true">{formatClock(ms)}</span>;
+  const bar = (
+    <div className={s.bar} aria-hidden="true">
+      <div className={barCls} style={{ width: `${frac * 100}%` }} />
+    </div>
+  );
+  const zoneLabel = `${running ? 'Pausar' : 'Correr'} el reloj de ${player.name}`;
+  const life = (
+    <div className={`${s.life}`} aria-label={`Vida de ${player.name}: ${player.life}`}>
+      {player.life}
+    </div>
+  );
+
+  const step = (d: number) => updatePlayer(player.id, (p) => adjustLife(p, d));
+  const minus = (cls: string) => (
+    <HoldButton sign={-1} onStep={step} className={cls} aria-label={`Restar 1 de vida a ${player.name}`}>−</HoldButton>
+  );
+  const plus = (cls: string) => (
+    <HoldButton sign={1} onStep={step} className={cls} aria-label={`Sumar 1 de vida a ${player.name}`}>+</HoldButton>
+  );
+  const openPanel = () => nav(`/jugador/${player.id}`);
+  const chips = tableChips(player);
+  const tileCls = `${s.tile} ${running ? s.active : ''}`;
+
+  if (variant === 'tablet') {
+    const rivals = game.players.filter((p) => p.id !== player.id);
+    const rightContent = (
+      <>
+        {hasClock && (
+          <div>
+            <p className={s.rightLabel}>Reloj · toca para usarlo</p>
+            {clockText}
+            {bar}
+          </div>
+        )}
+        <div>
+          <p className={s.rightLabel}>Daño de comandante</p>
+          <ul className={s.cmdList}>
+            {rivals.map((r) => {
+              const v = player.commanderDamage[r.id] ?? 0;
+              return (
+                <li key={r.id} className={s.cmdItem}>
+                  <span className={s.dot} style={{ background: r.color }} />
+                  <span className={s.cmdName}>{r.name}</span>
+                  <span className={`${s.cmdVal} ${v === 0 ? s.zero : v >= COMMANDER_ALERT ? s.alert : ''}`}>
+                    {v} <small>/ 21</small>
+                  </span>
+                </li>
+              );
+            })}
+          </ul>
+        </div>
+        <div>
+          <p className={s.rightLabel}>Contadores</p>
+          <Chips chips={chips} />
+        </div>
+      </>
+    );
+    return (
+      <section className={tileCls} data-variant="tablet" style={style} aria-label={player.name}>
+        <div className={s.left}>
+          <span className={s.name}>{player.name}</span>
+          <div className={s.tabletLifeRow}>
+            {minus(s.tabletBtn)}
+            {life}
+            {plus(s.tabletBtn)}
+          </div>
+          <button className={s.link} onClick={openPanel}>Contadores y maná</button>
+        </div>
+        {hasClock ? (
+          <button className={s.right} onClick={() => tap(player.id)} aria-label={zoneLabel} aria-pressed={running}>
+            {rightContent}
+          </button>
+        ) : (
+          <div className={s.right}>{rightContent}</div>
+        )}
+      </section>
+    );
+  }
+
+  const zoneInner = (
+    <>
+      <div className={s.head}>
+        <span className={s.name}>{player.name}</span>
+        {hasClock && clockText}
+      </div>
+      {hasClock && bar}
+      {life}
+    </>
+  );
+
+  const link = (
+    <button className={s.link} onClick={openPanel}>
+      {variant === 'compact' ? 'Detalles' : 'Contadores y maná'}
+    </button>
+  );
+
+  return (
+    <section className={tileCls} data-variant={variant} style={style} aria-label={player.name}>
+      {hasClock ? (
+        <button className={s.zone} onClick={() => tap(player.id)} aria-label={zoneLabel} aria-pressed={running}>
+          {zoneInner}
+        </button>
+      ) : (
+        <div className={s.zone}>{zoneInner}</div>
+      )}
+      <div className={s.pm}>
+        {minus(s.pmBtn)}
+        {plus(s.pmBtn)}
+      </div>
+      {variant === 'large' ? (
+        <div className={s.footer}>
+          <Chips chips={chips} />
+          {link}
+        </div>
+      ) : (
+        <>
+          <Chips chips={chips} />
+          {link}
+        </>
+      )}
+    </section>
+  );
+}

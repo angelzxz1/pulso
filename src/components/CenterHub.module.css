@@ -1,0 +1,8 @@
+.hub { height: var(--hub-h); flex: none; display: flex; align-items: center; justify-content: center; gap: 12px; }
+.menu {
+  display: inline-flex; align-items: center; gap: 8px; height: 44px; padding: 0 16px; border-radius: 14px;
+  background: var(--hub); color: var(--text-2); font-size: 14px; font-weight: 500;
+}
+.time { display: flex; flex-direction: column; min-width: 72px; }
+.label { font-size: 11px; color: var(--text-muted); }
+.value { font-size: 15px; font-weight: 600; color: var(--text-strong); }

@@ -1,0 +1,30 @@
+:root {
+  --bg: #0E0F11;
+  --panel: #17191C;
+  --panel-border: #24272C;
+  --control: #2A2D33;
+  --control-border: #33373F;
+  --hub: #1A1C20;
+  --track: #2E3138;
+  --bar-idle: #4A4F59;
+  --text-strong: #F4F5F7;
+  --text: #E8EAED;
+  --text-2: #C9CDD4;
+  --text-muted: #9AA0AA;
+  --label: #8C929C;
+  --zero: #80868F;
+  --alert: #FF7A6B;
+  --selected-bg: #F4F5F7;
+  --selected-fg: #0E0F11;
+
+  --font-text: 'Inter', system-ui, sans-serif;
+  --font-num: 'Space Grotesk', 'Inter', system-ui, sans-serif;
+
+  --gap: 10px;
+  --margin: 12px;
+  --hub-h: 64px;
+}
+
+@media (min-width: 700px) and (min-height: 700px) and (orientation: landscape) {
+  :root { --margin: 16px; }
+}

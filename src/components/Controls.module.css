@@ -1,0 +1,70 @@
+.pills { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 8px; }
+.pill {
+  height: 44px; border-radius: 12px; background: var(--panel); border: 1px solid var(--panel-border);
+  color: var(--text-2); font-family: var(--font-num); font-weight: 600; font-size: 16px;
+  font-variant-numeric: tabular-nums;
+}
+.pill[aria-pressed='true'], .pill[aria-checked='true'] { background: var(--selected-bg); color: var(--selected-fg); border-color: var(--selected-bg); }
+
+.segmented { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; padding: 4px; background: var(--panel); border: 1px solid var(--panel-border); border-radius: 14px; }
+.segment { min-height: 44px; border-radius: 10px; color: var(--text-2); font-size: 13px; font-weight: 600; padding: 4px 6px; line-height: 1.15; }
+.segment[aria-checked='true'] { background: var(--selected-bg); color: var(--selected-fg); }
+
+.stepper { background: var(--panel); border: 1px solid var(--panel-border); border-radius: 16px; padding: 10px 10px 10px; }
+.stepperLabel { font-size: 12px; color: var(--text-muted); margin: 0 0 8px 2px; }
+.stepperRow { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
+.stepperValue { white-space: nowrap; font-family: var(--font-num); font-weight: 600; font-size: 16px; color: var(--text-strong); font-variant-numeric: tabular-nums; }
+
+.square {
+  width: 44px; height: 44px; border-radius: 14px; background: var(--control); color: var(--text-strong);
+  font-size: 20px; font-weight: 600; display: grid; place-items: center; flex: none;
+}
+.square:disabled { opacity: .4; }
+
+.header { display: flex; align-items: center; gap: 12px; min-height: 44px; }
+.back {
+  display: inline-flex; align-items: center; gap: 4px; height: 44px; padding: 0 14px 0 10px;
+  border-radius: 12px; background: var(--hub); color: var(--text-2); font-size: 14px; font-weight: 500;
+}
+.title { font-size: 18px; font-weight: 700; color: var(--text-strong); margin: 0; }
+
+.secondary {
+  min-height: 44px; padding: 0 14px; border-radius: 12px; border: 1px solid var(--control-border);
+  color: var(--text-2); font-size: 13px; font-weight: 600; background: transparent;
+}
+.primary {
+  width: 100%; min-height: 52px; border-radius: 16px; background: var(--selected-bg); color: var(--selected-fg);
+  font-size: 16px; font-weight: 700;
+}
+.primary:disabled { opacity: .5; }
+.danger { width: 100%; min-height: 52px; border-radius: 16px; background: var(--alert); color: var(--selected-fg); font-size: 16px; font-weight: 700; }
+.ghost { width: 100%; min-height: 52px; border-radius: 16px; background: var(--control); color: var(--text); font-size: 16px; font-weight: 600; }
+
+.backdrop {
+  position: fixed; inset: 0; background: rgba(0, 0, 0, .6); display: flex; align-items: flex-end; justify-content: center;
+  z-index: 50; animation: fade .15s ease-out;
+}
+.sheet {
+  width: 100%; max-width: 520px; background: var(--panel); border: 1px solid var(--panel-border); border-bottom: 0;
+  border-radius: 22px 22px 0 0; padding: 20px 16px calc(16px + env(safe-area-inset-bottom));
+  display: flex; flex-direction: column; gap: 14px; animation: rise .18s ease-out;
+}
+.sheetTitle { font-size: 18px; font-weight: 700; color: var(--text-strong); margin: 0; }
+.field { display: flex; flex-direction: column; gap: 6px; }
+.fieldLabel { font-size: 12px; color: var(--text-muted); }
+.input {
+  height: 48px; border-radius: 12px; border: 1px solid var(--control-border); background: var(--bg); color: var(--text-strong);
+  padding: 0 14px; font-size: 16px; outline: none;
+}
+.input:focus { border-color: var(--text-2); }
+.row { display: flex; gap: 10px; }
+.row > * { flex: 1; }
+
+.switch { display: flex; align-items: center; gap: 12px; min-height: 44px; font-size: 14px; color: var(--text); width: 100%; text-align: left; }
+.switchTrack { width: 44px; height: 26px; border-radius: 13px; background: var(--control); position: relative; flex: none; transition: background .15s; }
+.switchTrack::after { content: ''; position: absolute; top: 3px; left: 3px; width: 20px; height: 20px; border-radius: 50%; background: var(--text-2); transition: transform .15s; }
+.switch[aria-checked='true'] .switchTrack { background: #5B8CFF; }
+.switch[aria-checked='true'] .switchTrack::after { transform: translateX(18px); background: #fff; }
+
+@keyframes fade { from { opacity: 0; } }
+@keyframes rise { from { transform: translateY(40px); opacity: 0; } }

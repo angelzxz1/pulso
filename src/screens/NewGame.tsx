@@ -1,0 +1,255 @@
+import { useRef, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
+import { BackHeader, ConfirmSheet, Pills, Segmented, Sheet, Stepper, controls as c } from '../components/Controls';
+import { GripIcon } from '../components/Icons';
+import type { SeatConfig } from '../logic/game';
+import { PLAYER_COLORS, type ClockMode, type GameSettings } from '../logic/types';
+import { useApp } from '../state/store';
+import s from './NewGame.module.css';
+
+const HELP: Record<ClockMode, string> = {
+  bank: 'Cada jugador tiene un total de minutos para toda la partida. Su reloj corre mientras su cuadro está activo: se toca para activarlo o pausarlo.',
+  perTurn: 'Cada turno tiene un límite. Al acabarse, el reloj avisa y la mesa decide.',
+  none: 'Solo se mide cuánto dura la partida.',
+};
+
+const COLOR_NAMES: Record<string, string> = {
+  '#5B8CFF': 'Azul', '#F0A23B': 'Ámbar', '#3CC4A0': 'Verde', '#E36D9A': 'Rosa', '#A98BFA': 'Violeta', '#D9CB5B': 'Amarillo',
+};
+
+export function NewGame() {
+  const nav = useNavigate();
+  const { settings, seats, game, setSettings, setSeats, startGame, endGame } = useApp();
+  const [editing, setEditing] = useState<number | null>(null);
+  const [confirm, setConfirm] = useState(false);
+  const n = settings.playerCount;
+
+  const start = () => {
+    endGame();
+    startGame();
+    nav('/mesa', { replace: true });
+  };
+
+  const move = (from: number, to: number) => {
+    if (to < 0 || to >= n || from === to) return;
+    const next = [...seats];
+    const [item] = next.splice(from, 1);
+    next.splice(to, 0, item);
+    setSeats(next);
+  };
+
+  return (
+    <main className={`screen ${s.page}`}>
+      {game && <BackHeader />}
+      <h1 className={s.h1}>Nueva partida</h1>
+
+      <section className={s.section}>
+        <h2 className="section-label">Jugadores</h2>
+        <Pills label="Jugadores" options={[2, 3, 4, 5, 6] as const} value={n} onChange={(v) => setSettings({ playerCount: v })} />
+      </section>
+
+      <section className={s.section}>
+        <h2 className="section-label">Vida inicial</h2>
+        <Pills label="Vida inicial" options={[20, 30, 40] as const} value={settings.startingLife} onChange={(v) => setSettings({ startingLife: v })} />
+      </section>
+
+      <section className={s.section}>
+        <h2 className="section-label">Reloj</h2>
+        <Segmented
+          label="Reloj"
+          value={settings.clockMode}
+          onChange={(v) => setSettings({ clockMode: v })}
+          options={[
+            { value: 'bank', label: 'Banco de tiempo' },
+            { value: 'perTurn', label: 'Por turno' },
+            { value: 'none', label: 'Sin reloj' },
+          ]}
+        />
+        <p className={s.help}>{HELP[settings.clockMode]}</p>
+        <TimeSteppers settings={settings} set={setSettings} />
+      </section>
+
+      <section className={s.section}>
+        <h2 className="section-label">Orden de juego</h2>
+        <SeatList seats={seats.slice(0, n)} onMove={move} onEdit={setEditing} />
+      </section>
+
+      <div className={s.spacer} />
+      <div className={s.startBar}>
+        <button className={c.primary} onClick={() => (game ? setConfirm(true) : start())}>Empezar partida</button>
+      </div>
+
+      {editing != null && (
+        <EditSeat
+          index={editing}
+          seats={seats}
+          activeCount={n}
+          onClose={() => setEditing(null)}
+          onSave={(next) => {
+            setSeats(next);
+            setEditing(null);
+          }}
+        />
+      )}
+      {confirm && (
+        <ConfirmSheet title="¿Terminar la partida actual?" confirmLabel="Terminar" onClose={() => setConfirm(false)} onConfirm={start} />
+      )}
+    </main>
+  );
+}
+
+function TimeSteppers({ settings, set }: { settings: GameSettings; set: (p: Partial<GameSettings>) => void }) {
+  if (settings.clockMode === 'none') return null;
+  if (settings.clockMode === 'perTurn') {
+    return (
+      <div className={s.steppers1}>
+        <Stepper
+          label="Por turno"
+          display={`${settings.perTurnMinutes} min`}
+          canDec={settings.perTurnMinutes > 1}
+          onDec={() => set({ perTurnMinutes: Math.max(1, settings.perTurnMinutes - 1) })}
+          onInc={() => set({ perTurnMinutes: settings.perTurnMinutes + 1 })}
+        />
+      </div>
+    );
+  }
+  return (
+    <div className={s.steppers}>
+      <Stepper
+        label="Por jugador"
+        display={`${settings.bankMinutes} min`}
+        canDec={settings.bankMinutes > 5}
+        onDec={() => set({ bankMinutes: Math.max(5, settings.bankMinutes - 5) })}
+        onInc={() => set({ bankMinutes: settings.bankMinutes + 5 })}
+      />
+      <Stepper
+        label="Bono al recibir turno"
+        display={`+${settings.bonusSeconds} s`}
+        canDec={settings.bonusSeconds > 0}
+        onDec={() => set({ bonusSeconds: Math.max(0, settings.bonusSeconds - 10) })}
+        onInc={() => set({ bonusSeconds: settings.bonusSeconds + 10 })}
+      />
+    </div>
+  );
+}
+
+/** Lista de asientos que se reordena arrastrando (o con ↑/↓ desde el teclado). */
+function SeatList(props: { seats: SeatConfig[]; onMove: (from: number, to: number) => void; onEdit: (i: number) => void }) {
+  const drag = useRef<{ index: number; startY: number; pitch: number; pointerId: number } | null>(null);
+  const [dragging, setDragging] = useState<{ index: number; dy: number } | null>(null);
+
+  const onPointerDown = (e: React.PointerEvent<HTMLElement>, index: number) => {
+    const row = (e.currentTarget as HTMLElement).closest('li')!;
+    const pitch = row.getBoundingClientRect().height + 8;
+    drag.current = { index, startY: e.clientY, pitch, pointerId: e.pointerId };
+    (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
+    setDragging({ index, dy: 0 });
+  };
+  const onPointerMove = (e: React.PointerEvent<HTMLElement>) => {
+    const d = drag.current;
+    if (!d || d.pointerId !== e.pointerId) return;
+    let dy = e.clientY - d.startY;
+    const target = Math.min(props.seats.length - 1, Math.max(0, d.index + Math.round(dy / d.pitch)));
+    if (target !== d.index) {
+      props.onMove(d.index, target);
+      d.startY += (target - d.index) * d.pitch;
+      dy = e.clientY - d.startY;
+      d.index = target;
+    }
+    setDragging({ index: d.index, dy });
+  };
+  const end = () => {
+    drag.current = null;
+    setDragging(null);
+  };
+
+  return (
+    <ol className={s.seats}>
+      {props.seats.map((seat, i) => {
+        const isDrag = dragging?.index === i;
+        return (
+          <li
+            key={seat.color}
+            className={`${s.seat} ${isDrag ? s.dragging : ''}`}
+            style={isDrag ? { transform: `translateY(${dragging!.dy}px)` } : undefined}
+          >
+            <button
+              className={s.handle}
+              aria-label={`Mover a ${seat.name}. Posición ${i + 1} de ${props.seats.length}. Usa las flechas arriba y abajo.`}
+              onPointerDown={(e) => onPointerDown(e, i)}
+              onPointerMove={onPointerMove}
+              onPointerUp={end}
+              onPointerCancel={end}
+              onKeyDown={(e) => {
+                if (e.key === 'ArrowUp') { e.preventDefault(); props.onMove(i, i - 1); }
+                if (e.key === 'ArrowDown') { e.preventDefault(); props.onMove(i, i + 1); }
+              }}
+            >
+              <span className={`${s.seatNum} num`}>{i + 1}</span>
+              <span className={s.seatDot} style={{ background: seat.color }} />
+              <span className={s.seatName}>{seat.name}</span>
+              <span className={s.grip}><GripIcon /></span>
+            </button>
+            <button className={s.edit} onClick={() => props.onEdit(i)} aria-label={`Editar a ${seat.name}`}>Editar</button>
+          </li>
+        );
+      })}
+    </ol>
+  );
+}
+
+function EditSeat(props: {
+  index: number;
+  seats: SeatConfig[];
+  activeCount: number;
+  onClose: () => void;
+  onSave: (seats: SeatConfig[]) => void;
+}) {
+  const seat = props.seats[props.index];
+  const [name, setName] = useState(seat.name);
+  const [color, setColor] = useState(seat.color);
+  const takenByActive = new Set(props.seats.slice(0, props.activeCount).filter((_, i) => i !== props.index).map((x) => x.color));
+  const valid = name.trim().length > 0;
+
+  const save = () => {
+    const next = props.seats.map((x) => ({ ...x }));
+    // Si el color lo tenía un asiento no usado, se intercambian para que nunca se repitan.
+    const other = next.findIndex((x, i) => i !== props.index && x.color === color);
+    if (other >= 0) next[other].color = seat.color;
+    next[props.index] = { name: name.trim(), color };
+    props.onSave(next);
+  };
+
+  return (
+    <Sheet title="Editar" onClose={props.onClose}>
+      <form className={s.form} onSubmit={(e) => { e.preventDefault(); if (valid) save(); }}>
+        <label className={c.field}>
+          <span className={c.fieldLabel}>Nombre</span>
+          <input className={c.input} value={name} maxLength={16} onChange={(e) => setName(e.target.value)} autoComplete="off" required />
+        </label>
+        <div className={c.field}>
+          <span className={c.fieldLabel}>Color</span>
+          <div className={s.swatches} role="radiogroup" aria-label="Color">
+            {PLAYER_COLORS.map((col) => (
+              <button
+                key={col}
+                type="button"
+                role="radio"
+                aria-checked={col === color}
+                aria-label={COLOR_NAMES[col]}
+                disabled={takenByActive.has(col)}
+                className={s.swatch}
+                style={{ background: col }}
+                onClick={() => setColor(col)}
+              />
+            ))}
+          </div>
+        </div>
+        <div className={c.row}>
+          <button type="button" className={c.ghost} onClick={props.onClose}>Cancelar</button>
+          <button type="submit" className={c.primary} disabled={!valid}>Guardar</button>
+        </div>
+      </form>
+    </Sheet>
+  );
+}

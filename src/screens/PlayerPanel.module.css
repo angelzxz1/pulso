@@ -1,0 +1,53 @@
+.panel { display: flex; flex-direction: column; gap: 22px; max-width: 640px; margin: 0 auto; overflow-y: auto; height: 100dvh; }
+.who { display: flex; align-items: center; gap: 8px; min-width: 0; flex: 1; }
+.whoName { font-size: 18px; font-weight: 700; color: var(--text-strong); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dot { width: 10px; height: 10px; border-radius: 50%; flex: none; }
+.lifeBox { display: flex; flex-direction: column; align-items: flex-end; }
+.lifeLabel { font-size: 11px; color: var(--text-muted); }
+.lifeVal { font-size: 26px; font-weight: 600; color: var(--text-strong); line-height: 1; }
+
+.section { display: flex; flex-direction: column; gap: 10px; }
+.sectionHead { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+
+.grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.grid3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+.card, .manaCard, .cmdRow, .tokenRow {
+  background: var(--panel); border: 1px solid var(--panel-border); border-radius: 16px; padding: 10px;
+}
+.card { display: flex; flex-direction: column; justify-content: space-between; gap: 8px; }
+.cardLabel { font-size: 12px; color: var(--text-2); font-weight: 500; }
+.stepRow { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
+.value { font-size: 24px; font-weight: 600; color: var(--text-strong); min-width: 2ch; text-align: center; }
+.zero { color: var(--zero) !important; }
+.alert { color: var(--alert) !important; }
+
+.mini {
+  width: 44px; height: 44px; border-radius: 14px; background: var(--control); color: var(--text-strong);
+  font-size: 20px; display: grid; place-items: center; flex: none;
+}
+.mini:disabled { opacity: .4; }
+
+.manaCard { display: flex; flex-direction: column; gap: 8px; padding: 8px; }
+.manaTop { display: flex; align-items: center; justify-content: space-between; padding: 0 4px; }
+.manaDot { width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center; font-size: 12px; font-weight: 700; }
+.manaVal { font-size: 22px; font-weight: 600; color: var(--text-strong); }
+.manaBtns { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.manaBtns .mini { width: 100%; }
+
+.list { display: flex; flex-direction: column; gap: 8px; }
+.cmdRow { display: flex; align-items: center; gap: 8px; }
+.cmdInfo { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 8px; }
+.cmdTop { display: flex; align-items: center; gap: 8px; }
+.cmdName { flex: 1; font-size: 14px; color: var(--text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cmdVal { font-size: 16px; font-weight: 600; color: var(--text-strong); }
+.cmdVal small { font-size: 11px; color: var(--text-muted); font-weight: 500; }
+.track { height: 4px; border-radius: 2px; background: var(--track); overflow: hidden; }
+.trackFill { height: 100%; border-radius: 2px; transition: width .15s; }
+
+.tokenRow { display: flex; align-items: center; gap: 8px; }
+.tokenInfo { flex: 1; min-width: 0; min-height: 44px; display: flex; flex-direction: column; justify-content: center; text-align: left; }
+.tokenName { font-size: 14px; color: var(--text); font-weight: 600; }
+.tokenDesc { font-size: 12px; color: var(--text-muted); }
+.tokenCount { font-size: 20px; font-weight: 600; color: var(--text-strong); min-width: 2ch; text-align: right; margin-right: 4px; }
+
+.form { display: flex; flex-direction: column; gap: 14px; }

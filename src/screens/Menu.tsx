@@ -1,0 +1,112 @@
+import { useEffect, useRef, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
+import { BackHeader } from '../components/Controls';
+import { DieFace } from '../components/DieFace';
+import { ChevronRight } from '../components/Icons';
+import { DICE, ROLL_STEPS_MS, rollFace } from '../logic/dice';
+import type { DieKind } from '../logic/types';
+import { useReducedMotion } from '../state/hooks';
+import { useApp } from '../state/store';
+import s from './Menu.module.css';
+
+const POP_MS = 250;
+
+export function Menu() {
+  const nav = useNavigate();
+  const dice = useApp((st) => st.dice);
+  const roll = useApp((st) => st.roll);
+  const reduced = useReducedMotion();
+
+  const [anim, setAnim] = useState<{ kind: DieKind; face: string; key: number } | null>(null);
+  const [pop, setPop] = useState(0);
+  const busy = useRef(false);
+  const timers = useRef<number[]>([]);
+  useEffect(() => () => timers.current.forEach(clearTimeout), []);
+
+  const throwDie = (kind: DieKind) => {
+    if (busy.current) return;
+    const final = rollFace(kind);
+    if (reduced) {
+      roll(kind, final);
+      return;
+    }
+    busy.current = true;
+    const key = Date.now();
+    setAnim({ kind, face: rollFace(kind), key });
+    let t = 0;
+    for (const step of ROLL_STEPS_MS) {
+      t += step;
+      timers.current.push(window.setTimeout(() => setAnim((a) => (a ? { ...a, face: rollFace(kind) } : a)), t));
+    }
+    timers.current.push(
+      window.setTimeout(() => {
+        roll(kind, final);
+        setAnim(null);
+        setPop(key);
+      }, t),
+      window.setTimeout(() => {
+        busy.current = false;
+        timers.current = [];
+      }, t + POP_MS),
+    );
+  };
+
+  const kind = anim?.kind ?? dice.lastDie;
+  const face = anim ? anim.face : dice.lastResult;
+  const isCoin = kind === 'Moneda';
+
+  return (
+    <main className={`screen ${s.page}`}>
+      <BackHeader>
+        <h1 className={s.title}>Menú</h1>
+      </BackHeader>
+
+      <section className={s.section} aria-labelledby="h-dice">
+        <h2 id="h-dice" className="section-label">Lanzar dados</h2>
+        <div className={s.result}>
+          <span className={s.dieName}>{kind}</span>
+          <div className={isCoin ? s.coinStage : undefined}>
+            <div key={anim?.key ?? 'still'} className={anim ? (isCoin ? s.flip : s.spin) : undefined}>
+              <div className={anim && !isCoin ? s.grow : undefined}>
+                <DieFace
+                  kind={kind}
+                  value={face || '–'}
+                  color={anim ? 'var(--text-muted)' : 'var(--text-strong)'}
+                  textClass={!anim && pop ? s.pop : undefined}
+                  key={!anim ? pop : undefined}
+                />
+              </div>
+            </div>
+          </div>
+          <p className={s.before}>
+            {dice.history.length ? `Antes: ${dice.history.join(' · ')}` : ' '}
+          </p>
+          <p className="sr-only" aria-live="polite">{!anim && dice.lastResult ? `${dice.lastDie}: ${dice.lastResult}` : ''}</p>
+        </div>
+
+        <div className={s.grid}>
+          {DICE.map((d) => (
+            <button
+              key={d}
+              className={s.die}
+              aria-pressed={anim ? d === anim.kind : d === dice.lastDie && !!dice.lastResult}
+              onClick={() => throwDie(d)}
+              aria-label={d === 'Moneda' ? 'Lanzar moneda' : `Lanzar ${d}`}
+            >
+              {d}
+            </button>
+          ))}
+        </div>
+        <p className={s.help}>Toca un dado para lanzarlo. Tócalo otra vez para repetir.</p>
+      </section>
+
+      <section className={s.section} aria-labelledby="h-game">
+        <h2 id="h-game" className="section-label">Partida</h2>
+        <button className={s.rowBtn} onClick={() => nav('/nueva')}>
+          <span>Nueva partida</span>
+          <ChevronRight />
+        </button>
+      </section>
+    </main>
+  );
+}

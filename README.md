@@ -1,0 +1,77 @@
+# MTG Table
+
+Reloj por jugador + contador de partida para Magic: The Gathering (Commander, 2 a 6 jugadores).
+Web (PWA, funciona sin internet) y app Android / iOS con Capacitor, desde un solo código.
+
+La fuente de verdad es [`ESPECIFICACION.md`](ESPECIFICACION.md); las capturas están en `MTG-Table-disenos.pdf`.
+
+## Stack
+
+React + TypeScript + Vite · Zustand con `persist` · `vite-plugin-pwa` · Capacitor ·
+Vitest (lógica) · Playwright (flujo web). Fuentes Inter y Space Grotesk empaquetadas con `@fontsource`.
+
+## Comandos
+
+```bash
+npm install
+npm run dev          # servidor de desarrollo
+npm test             # pruebas de lógica (Vitest)
+npm run e2e          # flujo web (Playwright; la primera vez: npx playwright install chromium)
+npm run build        # build de producción en dist/ (con service worker)
+npm run preview      # sirve dist/
+npm run cap:sync     # build + copia a android/ e ios/
+npx cap open android # abre Android Studio
+npx cap open ios     # abre Xcode (solo en macOS)
+```
+
+## Estructura
+
+```
+src/
+  app/          rutas: /nueva, /mesa, /jugador/:id, /menu
+  state/        store Zustand, adaptador de storage (localStorage / Preferences), wake lock, vibración, orientación
+  logic/        funciones puras con tests: clock.ts (§6), counters.ts, dice.ts (§9), layout.ts (§8), game.ts
+  components/   PlayerTile (large | normal | compact | tablet), CenterHub, Chips, HoldButton, Controls, DieFace
+  screens/      NewGame, Table, PlayerPanel, Menu
+  styles/       tokens.css (§4), global.css
+e2e/            pruebas de Playwright
+```
+
+## Decisiones abiertas (§16): valores usados
+
+| Tema | Decisión |
+|---|---|
+| Reloj en 0 (Banco y Por turno) | Vibra una vez al cruzar 0 y sigue en negativo, en rojo. No elimina a nadie. |
+| Cuándo se da el bono | Solo cuando el reloj pasa de otro jugador a este (también si el anterior estaba en pausa). No al reanudar el propio. El primer arranque de la partida no da bono. |
+| Vida ≤ 0, veneno 10, daño de comandante 21 | Solo se ven los números. Sin pantalla de derrota. |
+| Mantener presionado | ±10 a los 500 ms y luego cada 500 ms. Si se suelta antes de 500 ms cuenta como toque (±1). |
+| Tablet con 5 o 6 jugadores | Cuadros compactos sin columna derecha. |
+
+## Otras decisiones tomadas al implementar
+
+- **Fondo teñido:** se usa la fórmula de §4 (`round(c × 0.16 + base × 0.84)`). Para el azul da `rgb(34, 43, 64)`; el ejemplo del MD dice `66`, que no sale de la fórmula.
+- **Tablet:** se detecta por viewport (lado corto ≥ 700 px y horizontal). Una tablet en vertical usa el layout de teléfono.
+- **Fila de arriba:** se gira el contenedor de la fila 180° y su orden del DOM se invierte, para que en pantalla quede izq → der como en la tabla de §8.
+- **Chips:** el `+N` se calcula midiendo el ancho real de los chips.
+- **Botones −/+ del panel** (contadores, maná, daño, tokens): un toque = 1 paso, sin repetición al mantener (la spec solo la pide en la mesa). Se desactivan en el límite.
+- **Colores sin repetir:** en "Editar", los colores de los otros jugadores activos aparecen desactivados. Si se elige uno que tenía un asiento no usado, se intercambian.
+- **Reordenar:** se arrastra desde la fila (número, punto, nombre). Con teclado: foco en la fila y flechas ↑/↓.
+- **Volver desde Nueva partida:** si hay una partida en curso se muestra "‹ Mesa" arriba, para poder cancelar sin empezar otra.
+- **Confirmaciones y hojas** (editar jugador, agregar/editar token, "¿Terminar la partida actual?") usan hojas propias, no `window.confirm`.
+- **Antes del primer tiro**, la figura del dado muestra "–".
+- **Wake lock:** activo en Mesa, Panel y Menú (los tres son la partida en curso; la Mesa queda "debajo"). En web se vuelve a pedir al volver a la pestaña.
+- **Orientación:** en nativo se bloquea con `@capacitor/screen-orientation` (vertical en teléfono, horizontal en tablet). En web solo se intenta; los navegadores solo lo permiten en pantalla completa o instalada.
+
+## Íconos y splash nativos
+
+Las imágenes de origen están en `assets/` (`icon-only.png` 1024×1024, `splash.png` y `splash-dark.png` 2732×2732, fondo `#0E0F11`; `icon.svg` es el diseño). Para regenerarlos en `android/` e `ios/`:
+
+```bash
+npx @capacitor/assets generate --iconBackgroundColor "#0E0F11" --iconBackgroundColorDark "#0E0F11" --splashBackgroundColor "#0E0F11" --splashBackgroundColorDark "#0E0F11"
+```
+
+## Pendiente
+
+- **iOS:** la carpeta `ios/` existe, pero `cap sync ios` necesita macOS (en Windows falla al crear symlinks). En una Mac: `npm run cap:sync && npx cap open ios`.
+- **Android:** probar en emulador (`npx cap open android`).
+- `@capacitor-community/keep-awake` está en la versión 8 y Capacitor en la 9: comprobar en el dispositivo que la pantalla no se apaga; si falla, actualizar el plugin cuando salga su versión 9.
