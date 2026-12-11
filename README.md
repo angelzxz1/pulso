@@ -71,8 +71,19 @@ Las imágenes de origen están en `assets/` (`icon-only.png` 1024×1024, `splash
 npx @capacitor/assets generate --iconBackgroundColor "#0E0F11" --iconBackgroundColorDark "#0E0F11" --splashBackgroundColor "#0E0F11" --splashBackgroundColorDark "#0E0F11"
 ```
 
+## Android
+
+Probado en emulador (Pixel 7, Android 16): arranque, Nueva partida, reloj, vida, persistencia tras cerrar la app a la fuerza y pantalla siempre encendida (`KEEP_SCREEN_ON`, con `@capacitor-community/keep-awake` 8 sobre Capacitor 9).
+
+El tema nativo (`android/app/src/main/res/values/styles.xml`) es oscuro: pantalla de carga, fondo y barras del sistema en `#0E0F11` con íconos claros.
+
+```bash
+# Requiere JAVA_HOME (p. ej. el JBR de Android Studio) y ANDROID_HOME (SDK)
+npm run cap:sync
+cd android && ./gradlew assembleDebug     # APK en android/app/build/outputs/apk/debug/
+npx cap run android                       # compila e instala en el emulador o teléfono conectado
+```
+
 ## Pendiente
 
 - **iOS:** la carpeta `ios/` existe, pero `cap sync ios` necesita macOS (en Windows falla al crear symlinks). En una Mac: `npm run cap:sync && npx cap open ios`.
-- **Android:** probar en emulador (`npx cap open android`).
-- `@capacitor-community/keep-awake` está en la versión 8 y Capacitor en la 9: comprobar en el dispositivo que la pantalla no se apaga; si falla, actualizar el plugin cuando salga su versión 9.
