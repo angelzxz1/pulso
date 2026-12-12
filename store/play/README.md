@@ -40,15 +40,18 @@ Para regenerarlos después de cambiar la app: `npm run store:assets`.
 **Descripción completa:**
 
 ```
-Pulso lleva la vida y el tiempo de cada jugador en tus partidas de cartas. Pon el teléfono o la tablet en el centro de la mesa y juega: la fila de enfrente se ve al derecho para quienes se sientan del otro lado.
+Pulso lleva la vida y el tiempo de cada jugador en tus partidas de cartas. Pon el teléfono o la tablet en el centro de la mesa y juega: cada cuadro se ve al derecho para quien se sienta de ese lado.
 
 RELOJ POR JUGADOR
 • Toca tu cuadro para que corra tu reloj; tócalo otra vez para pausarlo. Al tocar el cuadro de otro jugador, el reloj pasa a él.
-• Banco de tiempo con bono al recibir el turno, tiempo por turno o sin reloj.
+• Banco de tiempo por jugador, tiempo por turno o sin reloj.
+• El borde del cuadro se enciende mientras corre su reloj.
 • Aviso en rojo y vibración cuando se acaba el tiempo.
 
 VIDA Y CONTADORES
 • Vida grande y fácil de leer. Un toque suma o resta 1; mantener presionado, de 10 en 10.
+• Junto a la vida se ve cuánto sumaste o restaste, y desaparece a los pocos segundos.
+• Cada jugador con su color, y dos distribuciones: a los lados o arriba y abajo.
 • Veneno, energía, experiencia e impuesto de comandante.
 • Maná flotante por color.
 • Daño de comandante por rival, que también puede restar vida.

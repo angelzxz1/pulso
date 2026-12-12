@@ -2,8 +2,11 @@ import { useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { BackHeader, ConfirmSheet, Pills, Segmented, Sheet, Stepper, controls as c } from '../components/Controls';
 import { GripIcon } from '../components/Icons';
+import { LayoutPicker } from '../components/LayoutPicker';
+import { hasLayoutChoice } from '../logic/layout';
 import type { SeatConfig } from '../logic/game';
 import { PLAYER_COLORS, type ClockMode, type GameSettings } from '../logic/types';
+import { useIsTablet } from '../state/hooks';
 import { useApp } from '../state/store';
 import s from './NewGame.module.css';
 
@@ -19,7 +22,8 @@ const COLOR_NAMES: Record<string, string> = {
 
 export function NewGame() {
   const nav = useNavigate();
-  const { settings, seats, game, setSettings, setSeats, startGame, endGame } = useApp();
+  const { settings, seats, game, layout, setSettings, setSeats, setLayout, startGame, endGame } = useApp();
+  const tablet = useIsTablet();
   const [editing, setEditing] = useState<number | null>(null);
   const [confirm, setConfirm] = useState(false);
   const n = settings.playerCount;
@@ -69,6 +73,13 @@ export function NewGame() {
         <TimeSteppers settings={settings} set={setSettings} />
       </section>
 
+      {hasLayoutChoice(n, tablet) && (
+        <section className={s.section}>
+          <h2 className="section-label">Distribución</h2>
+          <LayoutPicker colors={seats.slice(0, n).map((x) => x.color)} value={layout} onChange={setLayout} />
+        </section>
+      )}
+
       <section className={s.section}>
         <h2 className="section-label">Orden de juego</h2>
         <SeatList seats={seats.slice(0, n)} onMove={move} onEdit={setEditing} />
@@ -98,36 +109,24 @@ export function NewGame() {
   );
 }
 
+const clampMin = (v: number) => Math.min(999, Math.max(1, v));
+
+/** Un toque cambia 1 minuto; mantener presionado, 5 cada medio segundo. */
 function TimeSteppers({ settings, set }: { settings: GameSettings; set: (p: Partial<GameSettings>) => void }) {
   if (settings.clockMode === 'none') return null;
-  if (settings.clockMode === 'perTurn') {
-    return (
-      <div className={s.steppers1}>
-        <Stepper
-          label="Por turno"
-          display={`${settings.perTurnMinutes} min`}
-          canDec={settings.perTurnMinutes > 1}
-          onDec={() => set({ perTurnMinutes: Math.max(1, settings.perTurnMinutes - 1) })}
-          onInc={() => set({ perTurnMinutes: settings.perTurnMinutes + 1 })}
-        />
-      </div>
-    );
-  }
+  const perTurn = settings.clockMode === 'perTurn';
+  const value = perTurn ? settings.perTurnMinutes : settings.bankMinutes;
   return (
-    <div className={s.steppers}>
+    <div className={s.steppers1}>
       <Stepper
-        label="Por jugador"
-        display={`${settings.bankMinutes} min`}
-        canDec={settings.bankMinutes > 5}
-        onDec={() => set({ bankMinutes: Math.max(5, settings.bankMinutes - 5) })}
-        onInc={() => set({ bankMinutes: settings.bankMinutes + 5 })}
-      />
-      <Stepper
-        label="Bono al recibir turno"
-        display={`+${settings.bonusSeconds} s`}
-        canDec={settings.bonusSeconds > 0}
-        onDec={() => set({ bonusSeconds: Math.max(0, settings.bonusSeconds - 10) })}
-        onInc={() => set({ bonusSeconds: settings.bonusSeconds + 10 })}
+        label={perTurn ? 'Por turno' : 'Por jugador'}
+        display={`${value} min`}
+        canDec={value > 1}
+        onStep={(d) => {
+          const st = useApp.getState().settings;
+          if (perTurn) set({ perTurnMinutes: clampMin(st.perTurnMinutes + d) });
+          else set({ bankMinutes: clampMin(st.bankMinutes + d) });
+        }}
       />
     </div>
   );

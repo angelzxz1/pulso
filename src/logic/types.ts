@@ -5,7 +5,6 @@ export interface GameSettings {
   startingLife: 20 | 30 | 40;
   clockMode: ClockMode;
   bankMinutes: number;
-  bonusSeconds: number;
   perTurnMinutes: number;
 }
 
@@ -63,6 +62,5 @@ export const DEFAULT_SETTINGS: GameSettings = {
   startingLife: 40,
   clockMode: 'bank',
   bankMinutes: 20,
-  bonusSeconds: 30,
   perTurnMinutes: 3,
 };

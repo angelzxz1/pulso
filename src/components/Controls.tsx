@@ -1,6 +1,8 @@
 import { useEffect, useRef, type ReactNode } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { pushBackHandler } from '../state/back';
 import s from './Controls.module.css';
+import { HoldButton } from './HoldButton';
 import { ChevronLeft } from './Icons';
 
 export function Pills<T extends string | number>(props: {
@@ -37,20 +39,22 @@ export function Segmented<T extends string>(props: {
   );
 }
 
+/** Un toque suma o resta 1; mantener presionado, `holdStep` cada medio segundo. */
 export function Stepper(props: {
   label: string;
   display: string;
-  onDec: () => void;
-  onInc: () => void;
+  onStep: (delta: number) => void;
   canDec: boolean;
+  holdStep?: number;
 }) {
+  const hold = props.holdStep ?? 5;
   return (
     <div className={s.stepper}>
       <p className={s.stepperLabel}>{props.label}</p>
       <div className={s.stepperRow}>
-        <button className={s.square} onClick={props.onDec} disabled={!props.canDec} aria-label={`Restar a ${props.label}`}>−</button>
+        <HoldButton sign={-1} holdStep={hold} onStep={props.onStep} className={s.square} disabled={!props.canDec} aria-label={`Restar a ${props.label}`}>−</HoldButton>
         <span className={s.stepperValue} aria-live="polite">{props.display}</span>
-        <button className={s.square} onClick={props.onInc} aria-label={`Sumar a ${props.label}`}>+</button>
+        <HoldButton sign={1} holdStep={hold} onStep={props.onStep} className={s.square} aria-label={`Sumar a ${props.label}`}>+</HoldButton>
       </div>
     </div>
   );
@@ -60,7 +64,7 @@ export function BackHeader({ children }: { children?: ReactNode }) {
   const nav = useNavigate();
   return (
     <header className={s.header}>
-      <button className={s.back} onClick={() => nav('/mesa')}>
+      <button className={s.back} onClick={() => nav('/mesa', { replace: true })}>
         <ChevronLeft /> Mesa
       </button>
       {children}
@@ -70,17 +74,20 @@ export function BackHeader({ children }: { children?: ReactNode }) {
 
 export function Sheet(props: { title: string; onClose: () => void; children: ReactNode }) {
   const ref = useRef<HTMLDivElement>(null);
+  const close = useRef(props.onClose);
+  close.current = props.onClose;
   useEffect(() => {
     const prev = document.activeElement as HTMLElement | null;
     const first = ref.current?.querySelector<HTMLElement>('input, button');
     first?.focus();
-    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && props.onClose();
+    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && close.current();
     document.addEventListener('keydown', onKey);
+    const unBack = pushBackHandler(() => close.current());
     return () => {
       document.removeEventListener('keydown', onKey);
+      unBack();
       prev?.focus?.();
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
   return (
     <div className={s.backdrop} onPointerDown={(e) => e.target === e.currentTarget && props.onClose()}>

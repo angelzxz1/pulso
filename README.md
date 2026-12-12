@@ -42,7 +42,7 @@ src/
   app/          rutas: /nueva, /mesa, /jugador/:id, /menu
   state/        store Zustand, adaptador de storage (localStorage / Preferences), wake lock, vibración, orientación
   logic/        funciones puras con tests: clock.ts (§6), counters.ts, dice.ts (§9), layout.ts (§8), game.ts
-  components/   PlayerTile (large | normal | compact | tablet), CenterHub, Chips, HoldButton, Controls, DieFace
+  components/   PlayerTile (large | normal | compact | tablet | wide), SeatGrid, LayoutPicker, CenterHub, Chips, HoldButton, Controls, DieFace
   screens/      NewGame, Table, PlayerPanel, Menu
   styles/       tokens.css (§4), global.css
 e2e/            pruebas de Playwright
@@ -53,7 +53,7 @@ e2e/            pruebas de Playwright
 | Tema | Decisión |
 |---|---|
 | Reloj en 0 (Banco y Por turno) | Vibra una vez al cruzar 0 y sigue en negativo, en rojo. No elimina a nadie. |
-| Cuándo se da el bono | Solo cuando el reloj pasa de otro jugador a este (también si el anterior estaba en pausa). No al reanudar el propio. El primer arranque de la partida no da bono. |
+| Bono al recibir turno | Se quitó (cambio pedido después de probar en partidas reales). El banco solo baja mientras corre. |
 | Vida ≤ 0, veneno 10, daño de comandante 21 | Solo se ven los números. Sin pantalla de derrota. |
 | Mantener presionado | ±10 a los 500 ms y luego cada 500 ms. Si se suelta antes de 500 ms cuenta como toque (±1). |
 | Tablet con 5 o 6 jugadores | Cuadros compactos sin columna derecha. |
@@ -63,7 +63,13 @@ e2e/            pruebas de Playwright
 - **Fondo teñido:** se usa la fórmula de §4 (`round(c × 0.16 + base × 0.84)`). Para el azul da `rgb(34, 43, 64)`; el ejemplo del MD dice `66`, que no sale de la fórmula.
 - **Zona táctil del reloj = todo el cuadro** (cambio pedido después de la spec): tocar cualquier parte del cuadro corre o pausa su reloj, en teléfono y en tablet. Solo quedan fuera los botones −/+ (y la fila que los contiene, para evitar toques por error) y "Contadores y maná". Esto reemplaza lo de §8, donde en tablet solo la columna derecha era la zona del reloj.
 - **Tablet:** se detecta por viewport (lado corto ≥ 700 px y horizontal). Una tablet en vertical usa el layout de teléfono.
-- **Fila de arriba:** se gira el contenedor de la fila 180° y su orden del DOM se invierte, para que en pantalla quede izq → der como en la tabla de §8.
+- **Distribución (cambio pedido después de la spec):** en el teléfono, por defecto los jugadores se sientan en los **lados largos** ("A los lados"): los cuadros se giran 90° y quedan anchos, como en Lifetap. Con 5 y 6 jugadores va uno arriba (y uno abajo con 6) y el resto a los lados. La distribución de §8 sigue disponible como "Arriba y abajo". Se elige en Nueva partida y se puede cambiar en plena partida desde el Menú. Con 2 jugadores y en tablet no hay que elegir: los lados largos ya son arriba y abajo. Cada asiento se gira por separado dentro de una cuadrícula (`SeatGrid`); los girados 90° usan unidades de contenedor (`cqh`/`cqw`) para cambiar ancho por alto.
+- **Color del jugador siempre puesto (cambio pedido):** el fondo de cada cuadro siempre lleva el tinte de su color, para reconocer a cada jugador aunque nadie ponga nombres. El reloj que corre se marca con el **borde encendido** (color pleno y brillo). En el panel, las filas de daño de comandante también llevan el color de cada rival.
+- **Cambio de vida reciente (como Lifetap):** junto a la vida aparece cuánto se sumó o restó (`+3`, `−5`); se acumula mientras siguen los toques y se desvanece 2 s después del último. También en el encabezado del panel.
+- **Panel:** el daño de comandante va primero; después contadores, maná y tokens.
+- **Encabezado fijo:** el botón "‹ Mesa" se queda arriba al bajar por el panel, el menú y Nueva partida.
+- **Botón atrás de Android** (`@capacitor/app`): cierra la hoja abierta; si no hay, vuelve a la mesa desde el panel, el menú o Nueva partida; en la mesa minimiza la app en vez de cerrarla.
+- **Tiempo en Nueva partida:** un toque cambia 1 minuto; mantener presionado, 5 cada medio segundo. Mínimo 1 minuto.
 - **Chips:** el `+N` se calcula midiendo el ancho real de los chips.
 - **Botones −/+ del panel** (contadores, maná, daño, tokens): un toque = 1 paso, sin repetición al mantener (la spec solo la pide en la mesa). Se desactivan en el límite.
 - **Colores sin repetir:** en "Editar", los colores de los otros jugadores activos aparecen desactivados. Si se elige uno que tenía un asiento no usado, se intercambian.

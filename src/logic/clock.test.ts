@@ -29,7 +29,7 @@ describe('reloj · regla principal', () => {
   });
 
   it('nunca corren dos relojes y la duración solo avanza mientras corre alguno', () => {
-    let g = mk({ bonusSeconds: 0 });
+    let g = mk();
     const [a, b] = g.players;
     g = tapClock(g, a.id, 0);
     g = tapClock(g, b.id, 5000);
@@ -53,17 +53,16 @@ describe('reloj · regla principal', () => {
 });
 
 describe('reloj · banco', () => {
-  it('da bono al pasar de A a B, no al reanudar B tras su pausa', () => {
-    let g = mk({ bonusSeconds: 30 });
+  it('no da bono al pasar de A a B', () => {
+    let g = mk();
     const [a, b] = g.players;
-    g = tapClock(g, a.id, 0); // A primero: sin bono
-    expect(g.players[0].clockMs).toBe(20 * MIN);
-    g = tapClock(g, b.id, 10_000); // pasa a B: +30 s
-    expect(g.players[1].clockMs).toBe(20 * MIN + 30_000);
-    g = tapClock(g, b.id, 20_000); // pausa B
-    expect(g.players[1].clockMs).toBe(20 * MIN + 20_000);
-    g = tapClock(g, b.id, 30_000); // reanuda B: sin bono
-    expect(g.players[1].clockMs).toBe(20 * MIN + 20_000);
+    g = tapClock(g, a.id, 0);
+    g = tapClock(g, b.id, 10_000);
+    expect(g.players[0].clockMs).toBe(20 * MIN - 10_000);
+    expect(g.players[1].clockMs).toBe(20 * MIN);
+    g = tapClock(g, a.id, 20_000); // vuelve a A: sigue donde estaba
+    expect(g.players[0].clockMs).toBe(20 * MIN - 10_000);
+    expect(g.players[1].clockMs).toBe(20 * MIN - 10_000);
   });
 
   it('sigue en negativo', () => {

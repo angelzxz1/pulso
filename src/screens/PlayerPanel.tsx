@@ -6,7 +6,9 @@ import {
   adjustMana, adjustToken, clearMana, editToken, manaTotal, removeToken, setLinkCommanderDamage, tokensTotal,
   type CounterKind,
 } from '../logic/counters';
+import { tintedBackground } from '../logic/color';
 import { MANA_COLORS, type ManaColor, type Player, type TokenType } from '../logic/types';
+import { useLifeDelta } from '../state/hooks';
 import { useApp, usePlayer } from '../state/store';
 import s from './PlayerPanel.module.css';
 
@@ -42,6 +44,7 @@ export function PlayerPanel() {
   const players = useApp((st) => st.game?.players ?? []);
   const update = useApp((st) => st.updatePlayer);
   const [sheet, setSheet] = useState<TokenSheet>(null);
+  const delta = useLifeDelta(player?.life ?? 0);
 
   if (!player) return <Navigate to="/mesa" replace />;
   const up = (fn: (p: Player) => Player) => update(player.id, fn);
@@ -59,9 +62,51 @@ export function PlayerPanel() {
         </span>
         <span className={s.lifeBox}>
           <span className={s.lifeLabel}>Vida</span>
-          <span className={`${s.lifeVal} num`}>{player.life}</span>
+          <span className={`${s.lifeVal} num`}>
+            <span className={`${s.delta} ${delta.value > 0 ? s.deltaUp : s.deltaDown} ${delta.visible && delta.value !== 0 ? s.deltaOn : ''}`} aria-hidden="true">
+              {delta.value > 0 ? `+${delta.value}` : delta.value < 0 ? `−${-delta.value}` : ''}
+            </span>
+            {player.life}
+          </span>
         </span>
       </BackHeader>
+
+      <section className={s.section} aria-labelledby="h-cmd">
+        <h2 id="h-cmd" className="section-label">Daño de comandante recibido</h2>
+        <div className={s.list}>
+          {rivals.map((r) => {
+            const v = player.commanderDamage[r.id] ?? 0;
+            const alert = v >= COMMANDER_ALERT;
+            return (
+              <div
+                key={r.id}
+                className={s.cmdRow}
+                style={{ background: tintedBackground(r.color), borderColor: `color-mix(in srgb, ${r.color} 45%, transparent)` }}
+              >
+                <div className={s.cmdInfo}>
+                  <div className={s.cmdTop}>
+                    <span className={s.dot} style={{ background: r.color }} />
+                    <span className={s.cmdName}>{r.name}</span>
+                    <span className={`${s.cmdVal} num ${v === 0 ? s.zero : alert ? s.alert : ''}`}>
+                      {v}<small> / 21</small>
+                    </span>
+                  </div>
+                  <div className={s.track}>
+                    <div className={s.trackFill} style={{ width: `${(v / COMMANDER_DAMAGE_MAX) * 100}%`, background: alert ? 'var(--alert)' : r.color }} />
+                  </div>
+                </div>
+                <MiniBtn label={`Restar 1 de daño de comandante de ${r.name} a ${name}`} onClick={() => up((p) => adjustCommanderDamage(p, r.id, -1))} disabled={v === 0}>−</MiniBtn>
+                <MiniBtn label={`Sumar 1 de daño de comandante de ${r.name} a ${name}`} onClick={() => up((p) => adjustCommanderDamage(p, r.id, 1))} disabled={v >= COMMANDER_DAMAGE_MAX}>+</MiniBtn>
+              </div>
+            );
+          })}
+        </div>
+        <Switch
+          label="Restar también de la vida"
+          checked={player.linkCommanderDamageToLife}
+          onChange={(on) => up((p) => setLinkCommanderDamage(p, on))}
+        />
+      </section>
 
       <section className={s.section} aria-labelledby="h-cont">
         <h2 id="h-cont" className="section-label">Contadores</h2>
@@ -108,39 +153,6 @@ export function PlayerPanel() {
             );
           })}
         </div>
-      </section>
-
-      <section className={s.section} aria-labelledby="h-cmd">
-        <h2 id="h-cmd" className="section-label">Daño de comandante recibido</h2>
-        <div className={s.list}>
-          {rivals.map((r) => {
-            const v = player.commanderDamage[r.id] ?? 0;
-            const alert = v >= COMMANDER_ALERT;
-            return (
-              <div key={r.id} className={s.cmdRow}>
-                <div className={s.cmdInfo}>
-                  <div className={s.cmdTop}>
-                    <span className={s.dot} style={{ background: r.color }} />
-                    <span className={s.cmdName}>{r.name}</span>
-                    <span className={`${s.cmdVal} num ${v === 0 ? s.zero : alert ? s.alert : ''}`}>
-                      {v}<small> / 21</small>
-                    </span>
-                  </div>
-                  <div className={s.track}>
-                    <div className={s.trackFill} style={{ width: `${(v / COMMANDER_DAMAGE_MAX) * 100}%`, background: alert ? 'var(--alert)' : r.color }} />
-                  </div>
-                </div>
-                <MiniBtn label={`Restar 1 de daño de comandante de ${r.name} a ${name}`} onClick={() => up((p) => adjustCommanderDamage(p, r.id, -1))} disabled={v === 0}>−</MiniBtn>
-                <MiniBtn label={`Sumar 1 de daño de comandante de ${r.name} a ${name}`} onClick={() => up((p) => adjustCommanderDamage(p, r.id, 1))} disabled={v >= COMMANDER_DAMAGE_MAX}>+</MiniBtn>
-              </div>
-            );
-          })}
-        </div>
-        <Switch
-          label="Restar también de la vida"
-          checked={player.linkCommanderDamageToLife}
-          onChange={(on) => up((p) => setLinkCommanderDamage(p, on))}
-        />
       </section>
 
       <section className={s.section} aria-labelledby="h-tok">

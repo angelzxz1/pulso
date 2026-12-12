@@ -3,6 +3,7 @@ import { createJSONStorage, persist } from 'zustand/middleware';
 import { tapClock } from '../logic/clock';
 import { createGame, type SeatConfig } from '../logic/game';
 import { applyRoll, INITIAL_DICE } from '../logic/dice';
+import type { LayoutStyle } from '../logic/layout';
 import type { DiceState, DieKind, Game, GameSettings, Player } from '../logic/types';
 import { DEFAULT_SETTINGS, PLAYER_COLORS } from '../logic/types';
 import { appStorage } from './storage';
@@ -16,9 +17,12 @@ interface AppState {
   /** Los 6 asientos posibles en orden de juego (los primeros `playerCount` juegan). */
   seats: SeatConfig[];
   dice: DiceState;
+  /** Distribución de la mesa en el teléfono; se puede cambiar en plena partida. */
+  layout: LayoutStyle;
 
   setSettings: (patch: Partial<GameSettings>) => void;
   setSeats: (seats: SeatConfig[]) => void;
+  setLayout: (layout: LayoutStyle) => void;
   startGame: () => void;
   endGame: () => void;
   tap: (playerId: string) => void;
@@ -33,9 +37,11 @@ export const useApp = create<AppState>()(
       settings: DEFAULT_SETTINGS,
       seats: DEFAULT_SEATS,
       dice: INITIAL_DICE,
+      layout: 'sides',
 
       setSettings: (patch) => set({ settings: { ...get().settings, ...patch } }),
       setSeats: (seats) => set({ seats }),
+      setLayout: (layout) => set({ layout }),
       startGame: () => set({ game: createGame(get().settings, get().seats, Date.now()) }),
       endGame: () => set({ game: null }),
       tap: (playerId) => {
@@ -53,7 +59,7 @@ export const useApp = create<AppState>()(
       name: 'pulso',
       version: 1,
       storage: createJSONStorage(() => appStorage),
-      partialize: ({ game, settings, seats, dice }) => ({ game, settings, seats, dice }),
+      partialize: ({ game, settings, seats, dice, layout }) => ({ game, settings, seats, dice, layout }),
     },
   ),
 );

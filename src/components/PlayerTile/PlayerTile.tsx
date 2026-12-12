@@ -5,6 +5,7 @@ import { tintedBackground } from '../../logic/color';
 import { COMMANDER_ALERT, adjustLife, tableChips } from '../../logic/counters';
 import type { TileVariant } from '../../logic/layout';
 import type { Game, Player } from '../../logic/types';
+import { useLifeDelta } from '../../state/hooks';
 import { useApp } from '../../state/store';
 import { Chips } from '../Chips';
 import { HoldButton } from '../HoldButton';
@@ -45,9 +46,13 @@ export function PlayerTile({ game, player, variant, now, lifeSize }: Props) {
     </div>
   );
   const zoneLabel = `${running ? 'Pausar' : 'Correr'} el reloj de ${player.name}`;
+  const delta = useLifeDelta(player.life);
   const life = (
-    <div className={`${s.life}`} aria-label={`Vida de ${player.name}: ${player.life}`}>
-      {player.life}
+    <div className={s.life} aria-label={`Vida de ${player.name}: ${player.life}`}>
+      <span className={s.lifeNum}>
+        {player.life}
+        <LifeDelta {...delta} />
+      </span>
     </div>
   );
 
@@ -130,6 +135,39 @@ export function PlayerTile({ game, player, variant, now, lifeSize }: Props) {
     );
   }
 
+  if (variant === 'wide') {
+    const head = (
+      <>
+        <span className={s.name}>{player.name}</span>
+        {hasClock && clockText}
+      </>
+    );
+    return (
+      <section className={tileCls} data-variant="wide" style={style} aria-label={player.name} onClick={onTileClick}>
+        {hasClock ? (
+          <button className={s.head} onClick={() => tap(player.id)} aria-label={zoneLabel} aria-pressed={running}>
+            {head}
+          </button>
+        ) : (
+          <div className={s.head}>{head}</div>
+        )}
+        {hasClock && bar}
+        <div className={s.wideMain}>
+          {minus(s.wideBtn)}
+          {life}
+          {plus(s.wideBtn)}
+        </div>
+        <div className={s.footer}>
+          <Chips chips={chips} />
+          <button className={s.link} onClick={openPanel}>
+            <span className={s.linkLong}>Contadores y maná</span>
+            <span className={s.linkShort} aria-hidden="true">Detalles</span>
+          </button>
+        </div>
+      </section>
+    );
+  }
+
   const zoneInner = (
     <>
       <div className={s.head}>
@@ -172,5 +210,16 @@ export function PlayerTile({ game, player, variant, now, lifeSize }: Props) {
         </>
       )}
     </section>
+  );
+}
+
+/** "+3" / "−5" junto a la vida; se desvanece unos segundos después del último cambio. */
+function LifeDelta({ value, visible }: { value: number; visible: boolean }) {
+  const show = visible && value !== 0;
+  const text = value > 0 ? `+${value}` : `−${Math.abs(value)}`;
+  return (
+    <span className={`${s.delta} ${value > 0 ? s.deltaUp : s.deltaDown} ${show ? s.deltaOn : ''}`} aria-hidden="true">
+      {value !== 0 ? text : ''}
+    </span>
   );
 }

@@ -30,7 +30,7 @@ function sampleState(n, { life, clocks, running, mods = {}, startingLife = 40 })
     if (m.cmd) Object.assign(players[i].commanderDamage, m.cmd);
     delete players[i].cmd;
   }
-  const settings = { playerCount: n, startingLife, clockMode: 'bank', bankMinutes: 20, bonusSeconds: 30, perTurnMinutes: 3 };
+  const settings = { playerCount: n, startingLife, clockMode: 'bank', bankMinutes: 20, perTurnMinutes: 3 };
   return {
     state: {
       game: {
@@ -43,6 +43,7 @@ function sampleState(n, { life, clocks, running, mods = {}, startingLife = 40 })
       settings: { ...settings, playerCount: 4 },
       seats: NAMES.map((name, i) => ({ name, color: COLORS[i] })),
       dice: { lastDie: 'd20', lastResult: '17', history: ['d6: 4', 'Moneda: Cara', 'd20: 12'] },
+      layout: 'sides',
     },
     version: 1,
   };

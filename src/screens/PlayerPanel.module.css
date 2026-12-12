@@ -1,10 +1,14 @@
-.panel { display: flex; flex-direction: column; gap: 22px; max-width: 640px; margin: 0 auto; overflow-y: auto; height: 100dvh; }
+.panel { display: flex; flex-direction: column; gap: 22px; max-width: 640px; margin: 0 auto; }
 .who { display: flex; align-items: center; gap: 8px; min-width: 0; flex: 1; }
 .whoName { font-size: 18px; font-weight: 700; color: var(--text-strong); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .dot { width: 10px; height: 10px; border-radius: 50%; flex: none; }
 .lifeBox { display: flex; flex-direction: column; align-items: flex-end; }
 .lifeLabel { font-size: 11px; color: var(--text-muted); }
-.lifeVal { font-size: 26px; font-weight: 600; color: var(--text-strong); line-height: 1; }
+.lifeVal { font-size: 26px; font-weight: 600; color: var(--text-strong); line-height: 1; display: flex; align-items: baseline; gap: 6px; }
+.delta { font-size: 14px; opacity: 0; transition: opacity .35s ease; }
+.deltaOn { opacity: 1; transition: none; }
+.deltaUp { color: #7EE0A9; }
+.deltaDown { color: var(--alert); }
 
 .section { display: flex; flex-direction: column; gap: 10px; }
 .sectionHead { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
@@ -38,7 +42,7 @@
 .cmdRow { display: flex; align-items: center; gap: 8px; }
 .cmdInfo { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 8px; }
 .cmdTop { display: flex; align-items: center; gap: 8px; }
-.cmdName { flex: 1; font-size: 14px; color: var(--text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cmdName { flex: 1; font-size: 14px; font-weight: 600; color: var(--text-strong); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .cmdVal { font-size: 16px; font-weight: 600; color: var(--text-strong); }
 .cmdVal small { font-size: 11px; color: var(--text-muted); font-weight: 500; }
 .track { height: 4px; border-radius: 2px; background: var(--track); overflow: hidden; }

@@ -3,13 +3,18 @@ import { useEffect, useRef, type ButtonHTMLAttributes } from 'react';
 const HOLD_MS = 500;
 
 /**
- * Un toque = paso de ±1. Mantener presionado: a los 500 ms aplica ±10 y repite cada 500 ms.
+ * Un toque = paso de ±1. Mantener presionado: a los 500 ms aplica ±`holdStep` (10 por defecto)
+ * y repite cada 500 ms.
  */
 export function HoldButton({
   sign,
   onStep,
+  holdStep = 10,
   ...rest
-}: { sign: 1 | -1; onStep: (delta: number) => void } & Omit<ButtonHTMLAttributes<HTMLButtonElement>, 'onClick'>) {
+}: { sign: 1 | -1; onStep: (delta: number) => void; holdStep?: number } & Omit<
+  ButtonHTMLAttributes<HTMLButtonElement>,
+  'onClick'
+>) {
   const timer = useRef<number | null>(null);
   const held = useRef(false);
   const active = useRef(false);
@@ -22,10 +27,14 @@ export function HoldButton({
     active.current = false;
   };
   useEffect(() => stop, []);
+  // Un botón deshabilitado a media pulsación (llegó al mínimo) ya no recibe pointerup.
+  useEffect(() => {
+    if (rest.disabled) stop();
+  }, [rest.disabled]);
 
   const tick = () => {
     held.current = true;
-    stepRef.current(sign * 10);
+    stepRef.current(sign * holdStep);
     timer.current = window.setTimeout(tick, HOLD_MS);
   };
 

@@ -1,4 +1,4 @@
-import { useEffect, useState, useSyncExternalStore } from 'react';
+import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { isTabletViewport } from '../logic/layout';
 import { keepAwake } from './platform';
 
@@ -45,4 +45,29 @@ export function useReducedMotion(): boolean {
     },
     () => matchMedia(q).matches,
   );
+}
+
+export const LIFE_DELTA_MS = 2000;
+
+/**
+ * Cuánto cambió la vida en la racha actual de toques (como Lifetap): se acumula mientras
+ * sigan los cambios y se oculta `LIFE_DELTA_MS` después del último. `value` se conserva al
+ * ocultarse para que el número no cambie mientras se desvanece.
+ */
+export function useLifeDelta(life: number): { value: number; visible: boolean } {
+  const [state, setState] = useState({ value: 0, visible: false });
+  const prev = useRef(life);
+  const timer = useRef<number | undefined>(undefined);
+
+  useEffect(() => {
+    const d = life - prev.current;
+    prev.current = life;
+    if (d === 0) return;
+    setState((st) => ({ value: (st.visible ? st.value : 0) + d, visible: true }));
+    clearTimeout(timer.current);
+    timer.current = window.setTimeout(() => setState((st) => ({ ...st, visible: false })), LIFE_DELTA_MS);
+  }, [life]);
+  useEffect(() => () => clearTimeout(timer.current), []);
+
+  return state;
 }

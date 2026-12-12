@@ -6,6 +6,3 @@
     calc(var(--margin) + env(safe-area-inset-bottom)) calc(var(--margin) + env(safe-area-inset-left));
   overflow: hidden;
 }
-.row { flex: 1 1 0; min-height: 0; display: grid; gap: var(--gap); }
-.row[data-compact] { gap: 8px; }
-.top { transform: rotate(180deg); }

@@ -35,14 +35,12 @@ export function tapClock(game: Game, playerId: string, now: number): Game {
     return { ...g, runningPlayerId: null, runningSince: null };
   }
 
+  // Por turno: al pasar a otro jugador su reloj vuelve a empezar. El banco no da bono.
   const passing = g.lastRunningPlayerId !== null && g.lastRunningPlayerId !== playerId;
-  const players = passing
-    ? g.players.map((p) => {
-        if (p.id !== playerId) return p;
-        if (g.settings.clockMode === 'bank') return { ...p, clockMs: p.clockMs + g.settings.bonusSeconds * 1000 };
-        return { ...p, clockMs: g.settings.perTurnMinutes * MIN };
-      })
-    : g.players;
+  const players =
+    passing && g.settings.clockMode === 'perTurn'
+      ? g.players.map((p) => (p.id === playerId ? { ...p, clockMs: g.settings.perTurnMinutes * MIN } : p))
+      : g.players;
 
   return { ...g, players, runningPlayerId: playerId, runningSince: now, lastRunningPlayerId: playerId };
 }

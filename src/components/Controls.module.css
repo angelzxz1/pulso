@@ -21,7 +21,13 @@
 }
 .square:disabled { opacity: .4; }
 
-.header { display: flex; align-items: center; gap: 12px; min-height: 44px; }
+/* Siempre visible: se queda arriba al bajar por la pantalla. */
+.header {
+  position: sticky; top: 0; z-index: 10; display: flex; align-items: center; gap: 12px; min-height: 44px;
+  margin: calc(-1 * (var(--margin) + env(safe-area-inset-top))) calc(-1 * var(--margin)) 0;
+  padding: calc(var(--margin) + env(safe-area-inset-top)) var(--margin) 10px;
+  background: var(--bg);
+}
 .back {
   display: inline-flex; align-items: center; gap: 4px; height: 44px; padding: 0 14px 0 10px;
   border-radius: 12px; background: var(--hub); color: var(--text-2); font-size: 14px; font-weight: 500;

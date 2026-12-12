@@ -1,0 +1,20 @@
+.options { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.option {
+  display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 12px 10px;
+  background: var(--panel); border: 1px solid var(--panel-border); border-radius: 16px; text-align: center;
+}
+.option[aria-checked='true'] { border-color: var(--text-strong); box-shadow: inset 0 0 0 1px var(--text-strong); }
+.phone {
+  width: 66px; height: 128px; padding: 4px; margin-bottom: 6px; display: flex; flex-direction: column;
+  border-radius: 12px; border: 2px solid var(--control-border); background: var(--bg);
+}
+.grid { --gap: 3px; }
+.hub { display: block; width: 16px; height: 8px; border-radius: 3px; margin: 3px 0; background: var(--control); }
+.mini {
+  position: absolute; inset: 0; border: 1.5px solid; border-radius: 5px;
+  display: flex; flex-direction: column; align-items: center; justify-content: flex-end; padding-bottom: 2px;
+}
+/* El número queda derecho para quien se sienta en ese lado; su raya marca el borde de su lado. */
+.num { font-family: var(--font-num); font-size: 10px; font-weight: 700; color: var(--text-strong); line-height: 1; border-bottom: 2px solid var(--text-2); padding: 0 2px 1px; }
+.label { font-size: 14px; font-weight: 600; color: var(--text-strong); }
+.help { font-size: 11px; line-height: 1.35; color: var(--text-muted); }

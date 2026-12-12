@@ -3,9 +3,11 @@ import { useNavigate } from 'react-router-dom';
 import { BackHeader } from '../components/Controls';
 import { DieFace } from '../components/DieFace';
 import { ChevronRight } from '../components/Icons';
+import { LayoutPicker } from '../components/LayoutPicker';
+import { hasLayoutChoice } from '../logic/layout';
 import { DICE, ROLL_STEPS_MS, rollFace } from '../logic/dice';
 import type { DieKind } from '../logic/types';
-import { useReducedMotion } from '../state/hooks';
+import { useIsTablet, useReducedMotion } from '../state/hooks';
 import { useApp } from '../state/store';
 import s from './Menu.module.css';
 
@@ -16,6 +18,10 @@ export function Menu() {
   const dice = useApp((st) => st.dice);
   const roll = useApp((st) => st.roll);
   const reduced = useReducedMotion();
+  const players = useApp((st) => st.game?.players ?? []);
+  const layout = useApp((st) => st.layout);
+  const setLayout = useApp((st) => st.setLayout);
+  const tablet = useIsTablet();
 
   const [anim, setAnim] = useState<{ kind: DieKind; face: string; key: number } | null>(null);
   const [pop, setPop] = useState(0);
@@ -99,6 +105,20 @@ export function Menu() {
         </div>
         <p className={s.help}>Toca un dado para lanzarlo. Tócalo otra vez para repetir.</p>
       </section>
+
+      {hasLayoutChoice(players.length, tablet) && (
+        <section className={s.section} aria-labelledby="h-layout">
+          <h2 id="h-layout" className="section-label">Distribución</h2>
+          <LayoutPicker
+            colors={[...players].sort((a, b) => a.seat - b.seat).map((p) => p.color)}
+            value={layout}
+            onChange={(v) => {
+              setLayout(v);
+              nav('/mesa', { replace: true });
+            }}
+          />
+        </section>
+      )}
 
       <section className={s.section} aria-labelledby="h-game">
         <h2 id="h-game" className="section-label">Partida</h2>
