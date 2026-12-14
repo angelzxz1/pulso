@@ -3,6 +3,8 @@ import react from '@vitejs/plugin-react';
 import { VitePWA } from 'vite-plugin-pwa';
 
 export default defineConfig({
+  // Three.js (dados 3D) va en su propio chunk, que se carga solo al abrir el Menú.
+  build: { chunkSizeWarningLimit: 600 },
   plugins: [
     react(),
     VitePWA({

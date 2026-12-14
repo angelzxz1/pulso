@@ -77,7 +77,8 @@ e2e/            pruebas de Playwright
 - **Reordenar:** se arrastra desde la fila (número, punto, nombre). Con teclado: foco en la fila y flechas ↑/↓.
 - **Volver desde Nueva partida:** si hay una partida en curso se muestra "‹ Mesa" arriba, para poder cancelar sin empezar otra.
 - **Confirmaciones y hojas** (editar jugador, agregar/editar token, "¿Terminar la partida actual?") usan hojas propias, no `window.confirm`.
-- **Antes del primer tiro**, la figura del dado muestra "–".
+- **Antes del primer tiro**, la figura del dado muestra "–" (solo en los dados planos).
+- **Dados en 3D (cambio pedido después de la spec):** en el Menú los dados son poliedros 3D (Three.js, `src/dice3d/`) que entran rodando y rebotando por la mesa hasta dejar el resultado mirando hacia arriba; la moneda se lanza al aire girando y cae en Cara o Cruz. El d100 son dos d10 (decenas 00–90 + unidades 0–9; 00 + 0 = 100). El resultado se decide antes de la animación (igual que antes, con `crypto`), y la animación solo termina en esa cara. Three.js va en un chunk aparte que se carga al abrir el Menú. Sin WebGL, o con "reducir movimiento", se usan los dados planos de antes.
 - **Wake lock:** activo en Mesa, Panel y Menú (los tres son la partida en curso; la Mesa queda "debajo"). En web se vuelve a pedir al volver a la pestaña.
 - **Orientación:** en nativo se bloquea con `@capacitor/screen-orientation` (vertical en teléfono, horizontal en tablet). En web solo se intenta; los navegadores solo lo permiten en pantalla completa o instalada.
 

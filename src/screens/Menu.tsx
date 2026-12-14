@@ -6,6 +6,7 @@ import { ChevronRight } from '../components/Icons';
 import { LayoutPicker } from '../components/LayoutPicker';
 import { hasLayoutChoice } from '../logic/layout';
 import { DICE, ROLL_STEPS_MS, rollFace } from '../logic/dice';
+import type { DiceStage } from '../dice3d/scene';
 import type { DieKind } from '../logic/types';
 import { useIsTablet, useReducedMotion } from '../state/hooks';
 import { useApp } from '../state/store';
@@ -29,11 +30,48 @@ export function Menu() {
   const timers = useRef<number[]>([]);
   useEffect(() => () => timers.current.forEach(clearTimeout), []);
 
+  // Dados en 3D (Three.js se carga solo aquí). Sin WebGL o con movimiento reducido quedan los planos.
+  const canvas = useRef<HTMLCanvasElement>(null);
+  const stage = useRef<DiceStage | null>(null);
+  const [ready, setReady] = useState(false);
+  const [rolling, setRolling] = useState<DieKind | null>(null);
+  useEffect(() => {
+    if (reduced) return;
+    let alive = true;
+    (async () => {
+      const m = await import('../dice3d/scene');
+      if (!alive || !canvas.current || !m.hasWebGL()) return;
+      await document.fonts.load("600 100px 'Space Grotesk'").catch(() => undefined);
+      if (!alive || !canvas.current) return;
+      const st = new m.DiceStage(canvas.current);
+      const d = useApp.getState().dice;
+      st.show(d.lastDie, d.lastResult || null);
+      stage.current = st;
+      setReady(true);
+    })().catch(() => undefined);
+    return () => {
+      alive = false;
+      stage.current?.dispose();
+      stage.current = null;
+      setReady(false);
+    };
+  }, [reduced]);
+
   const throwDie = (kind: DieKind) => {
     if (busy.current) return;
     const final = rollFace(kind);
     if (reduced) {
       roll(kind, final);
+      return;
+    }
+    if (stage.current) {
+      busy.current = true;
+      setRolling(kind);
+      void stage.current.roll(kind, final).then(() => {
+        roll(kind, final);
+        setRolling(null);
+        busy.current = false;
+      });
       return;
     }
     busy.current = true;
@@ -57,7 +95,7 @@ export function Menu() {
     );
   };
 
-  const kind = anim?.kind ?? dice.lastDie;
+  const kind = rolling ?? anim?.kind ?? dice.lastDie;
   const face = anim ? anim.face : dice.lastResult;
   const isCoin = kind === 'Moneda';
 
@@ -70,7 +108,13 @@ export function Menu() {
       <section className={s.section} aria-labelledby="h-dice">
         <h2 id="h-dice" className="section-label">Lanzar dados</h2>
         <div className={s.result}>
-          <span className={s.dieName}>{kind}</span>
+          <span className={s.dieName}>
+            {kind}
+            {!rolling && !anim && dice.lastResult ? <strong> · {dice.lastResult}</strong> : null}
+          </span>
+          <div className={s.stage}>
+            {!reduced && <canvas ref={canvas} className={`${s.canvas} ${ready ? '' : s.hidden}`} aria-hidden="true" />}
+            {!ready && (
           <div className={isCoin ? s.coinStage : undefined}>
             <div key={anim?.key ?? 'still'} className={anim ? (isCoin ? s.flip : s.spin) : undefined}>
               <div className={anim && !isCoin ? s.grow : undefined}>
@@ -84,10 +128,12 @@ export function Menu() {
               </div>
             </div>
           </div>
+            )}
+          </div>
           <p className={s.before}>
             {dice.history.length ? `Antes: ${dice.history.join(' · ')}` : ' '}
           </p>
-          <p className="sr-only" aria-live="polite">{!anim && dice.lastResult ? `${dice.lastDie}: ${dice.lastResult}` : ''}</p>
+          <p className="sr-only" aria-live="polite">{!anim && !rolling && dice.lastResult ? `${dice.lastDie}: ${dice.lastResult}` : ''}</p>
         </div>
 
         <div className={s.grid}>
@@ -95,7 +141,7 @@ export function Menu() {
             <button
               key={d}
               className={s.die}
-              aria-pressed={anim ? d === anim.kind : d === dice.lastDie && !!dice.lastResult}
+              aria-pressed={rolling ? d === rolling : anim ? d === anim.kind : d === dice.lastDie && !!dice.lastResult}
               onClick={() => throwDie(d)}
               aria-label={d === 'Moneda' ? 'Lanzar moneda' : `Lanzar ${d}`}
             >
