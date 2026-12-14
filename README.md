@@ -56,13 +56,14 @@ e2e/            pruebas de Playwright
 | Bono al recibir turno | Se quitó (cambio pedido después de probar en partidas reales). El banco solo baja mientras corre. |
 | Vida ≤ 0, veneno 10, daño de comandante 21 | Solo se ven los números. Sin pantalla de derrota. |
 | Mantener presionado | ±10 a los 500 ms y luego cada 500 ms. Si se suelta antes de 500 ms cuenta como toque (±1). |
-| Tablet con 5 o 6 jugadores | Cuadros compactos sin columna derecha. |
+| Tablet con 5 o 6 jugadores | Mismo cuadro de tablet con columna lateral; si el cuadro es angosto, −/+ van debajo de la vida y la columna se afina. |
 
 ## Otras decisiones tomadas al implementar
 
 - **Fondo teñido:** se usa la fórmula de §4 (`round(c × 0.16 + base × 0.84)`). Para el azul da `rgb(34, 43, 64)`; el ejemplo del MD dice `66`, que no sale de la fórmula.
 - **Zona táctil del reloj = todo el cuadro** (cambio pedido después de la spec): tocar cualquier parte del cuadro corre o pausa su reloj, en teléfono y en tablet. Solo quedan fuera los botones −/+ (y la fila que los contiene, para evitar toques por error) y "Contadores y maná". Esto reemplaza lo de §8, donde en tablet solo la columna derecha era la zona del reloj.
 - **Tablet:** se detecta por viewport (lado corto ≥ 700 px y horizontal). Una tablet en vertical usa el layout de teléfono.
+- **Columna lateral de tablet hacia el centro (cambio pedido después de la spec):** la columna con reloj, daño de comandante y contadores mira al centro de la pantalla, así las dos filas quedan como un reflejo. Los cuadros de la mitad izquierda la tienen a la derecha en pantalla, los de la derecha a la izquierda y los de la columna del medio (6 jugadores) a la derecha. Un cuadro que ocupa todo el ancho (2 jugadores, el de arriba con 3) la deja a la derecha de su dueño.
 - **Distribución (cambio pedido después de la spec):** en el teléfono, por defecto los jugadores se sientan en los **lados largos** ("A los lados"): los cuadros se giran 90° y quedan anchos, como en Lifetap. Con 5 y 6 jugadores va uno arriba (y uno abajo con 6) y el resto a los lados. La distribución de §8 sigue disponible como "Arriba y abajo". Se elige en Nueva partida y se puede cambiar en plena partida desde el Menú. Con 2 jugadores y en tablet no hay que elegir: los lados largos ya son arriba y abajo. Cada asiento se gira por separado dentro de una cuadrícula (`SeatGrid`); los girados 90° usan unidades de contenedor (`cqh`/`cqw`) para cambiar ancho por alto.
 - **Color del jugador siempre puesto (cambio pedido):** el fondo de cada cuadro siempre lleva el tinte de su color, para reconocer a cada jugador aunque nadie ponga nombres. El reloj que corre se marca con el **borde encendido** (color pleno y brillo). En el panel, las filas de daño de comandante también llevan el color de cada rival.
 - **Cambio de vida reciente (como Lifetap):** junto a la vida aparece cuánto se sumó o restó (`+3`, `−5`); se acumula mientras siguen los toques y se desvanece 2 s después del último. También en el encabezado del panel.

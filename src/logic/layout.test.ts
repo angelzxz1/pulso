@@ -48,9 +48,20 @@ describe('distribución', () => {
 
   it('tablet', () => {
     expect(tableLayout(4, true, 'sides').cells.every((c) => c.variant === 'tablet' && c.rotation % 180 === 0)).toBe(true);
-    expect(tableLayout(5, true).cells[0].variant).toBe('compact');
+    expect(tableLayout(5, true).cells.every((c) => c.variant === 'tablet')).toBe(true);
     expect(isTabletViewport(1180, 820)).toBe(true);
     expect(isTabletViewport(820, 1180)).toBe(false);
     expect(isTabletViewport(844, 390)).toBe(false);
+  });
+
+  it('tablet: la columna lateral mira al centro y las filas quedan en reflejo', () => {
+    const mirrored = (n: number) => Object.fromEntries(tableLayout(n, true).cells.map((c) => [c.area, !!c.mirror]));
+    expect(mirrored(2)).toEqual({ a: false, b: false });
+    expect(mirrored(3)).toEqual({ a: false, b: false, c: true });
+    // Arriba (girados): a izquierda → reflejada; b derecha → normal. Abajo: c normal, d reflejada.
+    expect(mirrored(4)).toEqual({ a: true, b: false, c: false, d: true });
+    expect(mirrored(5)).toEqual({ a: true, b: false, c: false, d: false, e: true });
+    // Columna del medio: las dos a la derecha en pantalla (b girado → reflejado).
+    expect(mirrored(6)).toEqual({ a: true, b: true, c: false, d: false, e: false, f: true });
   });
 });

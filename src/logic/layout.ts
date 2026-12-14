@@ -17,6 +17,8 @@ export interface Cell {
   variant: TileVariant;
   /** Tamaño de vida en px para cuadros 'large'. */
   lifeSize?: number;
+  /** Tablet: la columna lateral (reloj, daño, contadores) va a la izquierda del cuadro, no a la derecha. */
+  mirror?: boolean;
 }
 
 export interface TableLayout {
@@ -80,10 +82,28 @@ export function tableLayout(playerCount: number, tablet: boolean, style: LayoutS
   if (!rows) throw new Error(`Cantidad de jugadores no válida: ${playerCount}`);
   // En tablet horizontal los lados largos ya son arriba y abajo.
   if (tablet) {
-    const variant: TileVariant = playerCount >= 5 ? 'compact' : 'tablet';
-    return { ...rows, cells: rows.cells.map((c) => ({ ...c, variant, lifeSize: undefined })) };
+    return { ...rows, cells: rows.cells.map((c) => ({ ...c, variant: 'tablet', lifeSize: undefined, mirror: sideFacesCenter(rows, c) })) };
   }
   return style === 'sides' ? SIDES[playerCount] : rows;
+}
+
+/**
+ * Tablet: la columna lateral de cada cuadro mira al centro de la pantalla, así las dos filas
+ * quedan como un reflejo. Los de la mitad izquierda la tienen a su derecha en pantalla y los de
+ * la derecha a su izquierda; los del medio, a la derecha en pantalla. Un cuadro que ocupa todo el
+ * ancho (2 jugadores, el de arriba con 3) la deja a su derecha, como siempre.
+ * Devuelve true si hay que ponerla a la izquierda del cuadro (visto por su dueño).
+ */
+function sideFacesCenter(l: TableLayout, c: Cell): boolean {
+  const row = l.areas.find((r) => r.split(' ').includes(c.area))!.split(' ');
+  const first = row.indexOf(c.area);
+  const last = row.lastIndexOf(c.area);
+  if (first === 0 && last === l.columns - 1) return false;
+  const center = (first + last + 1) / 2;
+  const screenRight = center <= l.columns / 2; // izquierda o medio → columna a la derecha en pantalla
+  // Girado 180°, la derecha del dueño es la izquierda de la pantalla.
+  const ownerRight = c.rotation === 180 ? !screenRight : screenRight;
+  return !ownerRight;
 }
 
 /** Tablet: lado corto ≥ 700 px y horizontal. */

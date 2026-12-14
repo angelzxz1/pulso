@@ -50,6 +50,7 @@ export function Table() {
             game={game}
             player={bySeat(c.seat)}
             variant={c.variant}
+            mirror={c.mirror}
             now={now}
             lifeSize={c.variant === 'large' ? c.lifeSize : undefined}
           />

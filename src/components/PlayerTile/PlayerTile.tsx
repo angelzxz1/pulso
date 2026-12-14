@@ -18,9 +18,11 @@ interface Props {
   now: number;
   /** Tamaño de vida para cuadros grandes (140 con 2 jugadores, 120 en el ancho de 3). */
   lifeSize?: number;
+  /** Tablet: columna lateral a la izquierda, para que mire al centro de la mesa. */
+  mirror?: boolean;
 }
 
-export function PlayerTile({ game, player, variant, now, lifeSize }: Props) {
+export function PlayerTile({ game, player, variant, now, lifeSize, mirror }: Props) {
   const tap = useApp((st) => st.tap);
   const updatePlayer = useApp((st) => st.updatePlayer);
   const nav = useNavigate();
@@ -114,7 +116,7 @@ export function PlayerTile({ game, player, variant, now, lifeSize }: Props) {
       </>
     );
     return (
-      <section className={tileCls} data-variant="tablet" style={style} aria-label={player.name} onClick={onTileClick}>
+      <section className={tileCls} data-variant="tablet" data-mirror={mirror || undefined} style={style} aria-label={player.name} onClick={onTileClick}>
         <div className={s.left}>
           <span className={s.name}>{player.name}</span>
           <div className={s.tabletLifeRow}>
@@ -122,7 +124,10 @@ export function PlayerTile({ game, player, variant, now, lifeSize }: Props) {
             {life}
             {plus(s.tabletBtn)}
           </div>
-          <button className={s.link} onClick={openPanel}>Contadores y maná</button>
+          <button className={s.link} onClick={openPanel}>
+            <span className={s.linkLong}>Contadores y maná</span>
+            <span className={s.linkShort} aria-hidden="true">Detalles</span>
+          </button>
         </div>
         {hasClock ? (
           <button className={s.right} onClick={() => tap(player.id)} aria-label={zoneLabel} aria-pressed={running}>

@@ -10,3 +10,7 @@ playwright-report
 *.jks
 *.keystore
 keystore.properties
+
+# graphify (grafo de conocimiento local)
+graphify-out/
+.graphify*

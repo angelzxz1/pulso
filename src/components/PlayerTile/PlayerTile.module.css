@@ -22,7 +22,12 @@
 }
 .tile[data-variant='large'] { --radius: 24px; --name: 16px; --clock: 18px; --pad: 14px; }
 .tile[data-variant='compact'] { --radius: 18px; --life: 56px; --name: 13px; --clock: 14px; --bar: 3px; --pad: 8px; gap: 6px; }
-.tile[data-variant='tablet'] { --radius: 26px; --life: 100px; --name: 18px; --clock: 30px; --pad: 16px; flex-direction: row; gap: 16px; }
+.tile[data-variant='tablet'] {
+  --radius: 26px; --life: 100px; --name: 18px; --clock: 30px; --pad: 16px;
+  flex-direction: row; gap: 16px; container-type: size;
+}
+/* La columna lateral mira al centro de la mesa. */
+.tile[data-variant='tablet'][data-mirror] { flex-direction: row-reverse; }
 
 .tile[data-variant='wide'] { --pad: 10px; --name: 14px; --clock: 15px; gap: 6px; container-type: size; }
 
@@ -156,4 +161,19 @@ button.zone:active { background: none; }
 .alert { color: var(--alert); }
 .dot { width: 8px; height: 8px; border-radius: 50%; flex: none; }
 .right .chips { height: auto; flex-wrap: wrap; }
+.tile[data-mirror] .right { padding-left: 0; border-left: 0; padding-right: 16px; border-right: 1px solid var(--panel-border); }
+.tabletLifeRow .life { font-size: min(var(--life), 22cqw, 34cqh); }
+
+/* Cuadros de tablet angostos (5 y 6 jugadores): −/+ debajo de la vida y columna lateral más fina. */
+@container (max-width: 400px) {
+  .left { gap: 8px; }
+  .tabletLifeRow { display: grid; grid-template-columns: 1fr 1fr; grid-template-rows: 1fr auto; gap: 8px; }
+  .tabletLifeRow .life { grid-column: 1 / -1; grid-row: 1; font-size: min(var(--life), 24cqw, 30cqh); }
+  .tabletBtn { width: auto; height: 48px; grid-row: 2; }
+  .right { width: 40cqw; gap: 10px; padding-left: 12px; }
+  .tile[data-mirror] .right { padding-right: 12px; }
+  .right .clock { font-size: 24px; }
+  .left .linkLong { display: none; }
+  .left .linkShort { display: inline; }
+}
 .tappable { cursor: pointer; }

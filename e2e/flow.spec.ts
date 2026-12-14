@@ -41,7 +41,8 @@ test('flujo principal: nueva partida, reloj, vida, panel y dados', async ({ page
   await page.getByRole('region', { name: 'Jugador 1' }).getByRole('button', { name: 'Contadores y maná' }).click();
   await page.getByRole('button', { name: 'Sumar 1 de veneno a Jugador 1' }).click();
   await page.getByRole('button', { name: 'Sumar 1 de daño de comandante de Jugador 2 a Jugador 1' }).click();
-  await expect(page.locator('main').getByText('30', { exact: true }).first()).toBeVisible();
+  // La vida del encabezado lleva al lado el cambio reciente ("−1").
+  await expect(page.locator('main').getByText(/^(?:[+−]\d+)?30$/).first()).toBeVisible();
   await page.getByRole('button', { name: 'Mesa' }).click();
   await expect(page.getByText('VEN 1').first()).toBeVisible();
   await expect(page.getByText('CMD 1').first()).toBeVisible();
