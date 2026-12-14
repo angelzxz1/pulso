@@ -5,23 +5,25 @@ import {
   CylinderGeometry,
   DirectionalLight,
   EdgesGeometry,
-  Euler,
   Group,
   LineBasicMaterial,
   LineSegments,
   Mesh,
   MeshStandardMaterial,
+  PCFSoftShadowMap,
   PerspectiveCamera,
+  PlaneGeometry,
   Quaternion,
   SRGBColorSpace,
   Scene,
+  ShadowMaterial,
   Vector3,
   WebGLRenderer,
   type Material,
   type Object3D,
 } from 'three';
 import type { DieKind } from '../logic/types';
-import { buildShape, dieLabels, faceToCamera, splitPercentile, type Face } from './geometry';
+import { buildShape, d4Vertices, dieLabels, faceToCamera, splitPercentile, vertexUp, type Face } from './geometry';
 
 const BODY = '#262B35';
 const INK = '#F2F4F7';
@@ -29,59 +31,103 @@ const EDGE = '#C9CDD4';
 const GOLD = '#D9B04A';
 const GOLD_INK = '#4A3608';
 const GOLD_RIM = '#A9832C';
+const FONT = "'Space Grotesk', system-ui, sans-serif";
 
-/** Duración de la tirada (ms). */
+/** Duración de la tirada (ms). Con "reducir movimiento", una tirada corta y tranquila. */
 export const ROLL_MS = 1300;
 export const FLIP_MS = 1400;
-
-/** Inclinación con la que el dado queda en reposo, para que se vea en 3D sin dejar de leerse. */
-const REST_TILT = new Quaternion().setFromEuler(new Euler(0.26, -0.3, 0));
+const CALM_MS = 650;
 
 type Kind = Exclude<DieKind, 'Moneda'> | 'd100u';
 
 interface Body {
   object: Object3D;
-  /** Giro final para cada resultado posible. */
+  /** Giro final (apoyado en la mesa) para cada resultado posible. */
   rest: (label: string) => Quaternion;
+  /** Altura del centro sobre la mesa cuando está apoyado, y radio máximo (para que al rodar no atraviese la mesa). */
+  height: number;
+  reach: number;
 }
 
-function faceTexture(label: string, face: Face, bg: string, ink: string, size = 256): CanvasTexture {
+function canvas2d(size: number, bg: string) {
   const c = document.createElement('canvas');
   c.width = c.height = size;
   const g = c.getContext('2d')!;
   g.fillStyle = bg;
   g.fillRect(0, 0, size, size);
-  // El lienzo cubre 2·outradius; el texto cabe en el círculo inscrito de la cara.
-  const room = (face.inradius / face.outradius) * size;
-  g.font = `600 100px 'Space Grotesk', system-ui, sans-serif`;
-  const w = g.measureText(label).width;
-  const px = Math.min(room * 0.62, (room * 0.8 * 100) / w);
-  g.font = `600 ${px}px 'Space Grotesk', system-ui, sans-serif`;
-  g.fillStyle = ink;
   g.textAlign = 'center';
   g.textBaseline = 'middle';
-  g.fillText(label, size / 2, size / 2 + px * 0.04);
-  if (label === '6' || label === '9') {
-    const uw = g.measureText(label).width;
-    g.fillRect(size / 2 - uw / 2, size / 2 + px * 0.42, uw, Math.max(3, px * 0.07));
-  }
+  return { c, g };
+}
+
+function texture(c: HTMLCanvasElement) {
   const t = new CanvasTexture(c);
   t.colorSpace = SRGBColorSpace;
   t.anisotropy = 4;
   return t;
 }
 
+function underline(g: CanvasRenderingContext2D, label: string, px: number) {
+  if (label !== '6' && label !== '9') return;
+  const w = g.measureText(label).width;
+  g.fillRect(-w / 2, px * 0.42, w, Math.max(3, px * 0.07));
+}
+
+/** Cara con un número al centro. El lienzo cubre 2·outradius; el número cabe en el círculo inscrito. */
+function faceTexture(label: string, inradius: number, outradius: number, bg: string, ink: string, size = 256) {
+  const { c, g } = canvas2d(size, bg);
+  const room = (inradius / outradius) * size;
+  g.font = `600 100px ${FONT}`;
+  const px = Math.min(room * 0.62, (room * 0.8 * 100) / g.measureText(label).width);
+  g.font = `600 ${px}px ${FONT}`;
+  g.fillStyle = ink;
+  g.translate(size / 2, size / 2);
+  g.fillText(label, 0, px * 0.04);
+  underline(g, label, px);
+  return texture(c);
+}
+
+/** Cara del d4: un número junto a cada punta, con su parte de arriba hacia la punta. */
+function d4Texture(face: Face, labelAt: (v: Vector3) => string, size = 256) {
+  const { c, g } = canvas2d(size, BODY);
+  const px = size * 0.2;
+  g.font = `600 ${px}px ${FONT}`;
+  g.fillStyle = INK;
+  for (const v of face.verts) {
+    const d = v.clone().sub(face.center);
+    // Mismas coordenadas que las UV de la cara (el lienzo va con y hacia abajo).
+    const x = (d.dot(face.right) / (2 * face.outradius)) * size;
+    const y = -(d.dot(face.up) / (2 * face.outradius)) * size;
+    g.save();
+    g.translate(size / 2 + x * 0.6, size / 2 + y * 0.6);
+    g.rotate(Math.atan2(x, -y));
+    g.fillText(labelAt(v), 0, px * 0.04);
+    g.restore();
+  }
+  return texture(c);
+}
+
 function makeDie(kind: Kind): Body {
   const shapeKind = kind === 'd100u' ? 'd10' : kind;
   const { geometry, faces } = buildShape(shapeKind, dieLabels(kind));
-  const materials: Material[] = faces.map(
-    (f) => new MeshStandardMaterial({ map: faceTexture(f.label, f, BODY, INK), roughness: 0.55, metalness: 0.05, flatShading: true }),
-  );
+  const tips = kind === 'd4' ? d4Vertices(faces) : [];
+  const labelAt = (v: Vector3) => tips.find((t) => t.at.distanceTo(v) < 1e-4)!.label;
+  const materials: Material[] = faces.map((f) => new MeshStandardMaterial({
+    map: kind === 'd4' ? d4Texture(f, labelAt) : faceTexture(f.label, f.inradius, f.outradius, BODY, INK),
+    roughness: 0.6, metalness: 0.05, flatShading: true,
+  }));
   const group = new Group();
-  group.add(new Mesh(geometry, materials));
-  group.add(new LineSegments(new EdgesGeometry(geometry, 10), new LineBasicMaterial({ color: EDGE, transparent: true, opacity: 0.55 })));
+  const mesh = new Mesh(geometry, materials);
+  mesh.castShadow = true;
+  group.add(mesh);
+  group.add(new LineSegments(new EdgesGeometry(geometry, 10), new LineBasicMaterial({ color: EDGE, transparent: true, opacity: 0.45 })));
+  const reach = Math.max(...faces.flatMap((f) => f.verts.map((v) => v.length())));
+  if (kind === 'd4') {
+    const byTip = new Map(tips.map((t) => [t.label, vertexUp(t.at, faces)]));
+    return { object: group, rest: (l) => (byTip.get(l) ?? byTip.get('1')!).clone(), height: faces[0].dist, reach };
+  }
   const byLabel = new Map(faces.map((f) => [f.label, faceToCamera(f)]));
-  return { object: group, rest: (label) => byLabel.get(label) ?? byLabel.values().next().value! };
+  return { object: group, rest: (l) => (byLabel.get(l) ?? faceToCamera(faces[0])).clone(), height: faces[0].dist, reach };
 }
 
 function makeCoin(): Body {
@@ -90,11 +136,14 @@ function makeCoin(): Body {
   const group = new Group();
   const rim = new CylinderGeometry(r, r, h, 64, 1, true);
   rim.rotateX(Math.PI / 2);
-  group.add(new Mesh(rim, new MeshStandardMaterial({ color: GOLD_RIM, roughness: 0.35, metalness: 0.45 })));
+  const rimMesh = new Mesh(rim, new MeshStandardMaterial({ color: GOLD_RIM, roughness: 0.35, metalness: 0.45 }));
+  rimMesh.castShadow = true;
+  group.add(rimMesh);
   const disc = (label: string, back: boolean) => {
-    const g = new CircleGeometry(r, 64);
-    const face: Face = { label, normal: new Vector3(0, 0, 1), up: new Vector3(0, 1, 0), inradius: r * 0.9, outradius: r };
-    const m = new Mesh(g, new MeshStandardMaterial({ map: faceTexture(label, face, GOLD, GOLD_INK), roughness: 0.4, metalness: 0.3 }));
+    const m = new Mesh(new CircleGeometry(r, 64), new MeshStandardMaterial({
+      map: faceTexture(label, r * 0.9, r, GOLD, GOLD_INK), roughness: 0.4, metalness: 0.3,
+    }));
+    m.castShadow = true;
     if (back) m.rotateX(Math.PI);
     m.position.z = back ? -h / 2 : h / 2;
     return m;
@@ -102,7 +151,7 @@ function makeCoin(): Body {
   group.add(disc('Cara', false), disc('Cruz', true));
   const cara = new Quaternion();
   const cruz = new Quaternion().setFromAxisAngle(new Vector3(1, 0, 0), Math.PI);
-  return { object: group, rest: (label) => (label === 'Cruz' ? cruz : cara).clone() };
+  return { object: group, rest: (l) => (l === 'Cruz' ? cruz : cara).clone(), height: h / 2, reach: r };
 }
 
 const easeOut = (t: number) => 1 - (1 - t) ** 3;
@@ -111,6 +160,7 @@ const Z = new Vector3(0, 0, 1);
 
 interface Actor {
   body: Body;
+  scale: number;
   from: Vector3;
   to: Vector3;
   axis: Vector3;
@@ -119,13 +169,14 @@ interface Actor {
 }
 
 /**
- * Escena de los dados: un lienzo WebGL donde el dado rueda por la mesa (vista desde arriba)
- * y la moneda gira en el aire. Solo dibuja mientras hay animación.
+ * Escena de los dados: una mesa vista desde arriba, un poco inclinada. El dado rueda y rebota
+ * hasta quedar apoyado con el resultado hacia arriba; la moneda gira en el aire y cae.
+ * Solo dibuja mientras hay animación.
  */
 export class DiceStage {
   private renderer: WebGLRenderer;
   private scene = new Scene();
-  private camera = new PerspectiveCamera(30, 1, 0.1, 50);
+  private camera = new PerspectiveCamera(32, 1, 0.1, 50);
   private cache = new Map<Kind | 'coin', Body>();
   private actors: Actor[] = [];
   private raf = 0;
@@ -135,14 +186,28 @@ export class DiceStage {
     this.renderer = new WebGLRenderer({ canvas, antialias: true, alpha: true });
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
     this.renderer.outputColorSpace = SRGBColorSpace;
-    this.camera.position.set(0, 0, 9);
-    this.scene.add(new AmbientLight('#ffffff', 1.5));
-    const key = new DirectionalLight('#ffffff', 2.2);
-    key.position.set(-3, 4, 6);
-    this.scene.add(key);
-    const fill = new DirectionalLight('#9fb4ff', 0.6);
-    fill.position.set(4, -3, 3);
-    this.scene.add(fill);
+    this.renderer.shadowMap.enabled = true;
+    this.renderer.shadowMap.type = PCFSoftShadowMap;
+    // Cámara sobre la mesa, un poco desde quien tira: la cara de arriba se ve de frente y los costados, de lado.
+    this.camera.position.set(0, -3.4, 8.8);
+    this.camera.lookAt(0, 0.2, 0);
+
+    this.scene.add(new AmbientLight('#ffffff', 0.9));
+    // Luz desde arriba: la cara de arriba (el resultado) es la más clara.
+    const top = new DirectionalLight('#ffffff', 2.6);
+    top.position.set(-1.5, 1.5, 10);
+    top.castShadow = true;
+    top.shadow.mapSize.set(1024, 1024);
+    top.shadow.radius = 6;
+    Object.assign(top.shadow.camera, { left: -6, right: 6, top: 6, bottom: -6, near: 1, far: 25 });
+    this.scene.add(top);
+    const front = new DirectionalLight('#9fb4ff', 0.35);
+    front.position.set(0, -6, 2);
+    this.scene.add(front);
+    const table = new Mesh(new PlaneGeometry(40, 40), new ShadowMaterial({ opacity: 0.45 }));
+    table.receiveShadow = true;
+    this.scene.add(table);
+
     this.resize = new ResizeObserver(() => this.fit());
     this.resize.observe(canvas);
     this.fit();
@@ -158,9 +223,9 @@ export class DiceStage {
     this.render();
   }
 
-  /** Mitad del ancho visible sobre la mesa (z = 0). */
+  /** Mitad del ancho visible sobre la mesa (aprox.). */
   private halfWidth() {
-    return Math.tan((this.camera.fov * Math.PI) / 360) * this.camera.position.z * this.camera.aspect;
+    return Math.tan((this.camera.fov * Math.PI) / 360) * this.camera.position.length() * this.camera.aspect;
   }
 
   private body(k: Kind | 'coin'): Body {
@@ -172,7 +237,7 @@ export class DiceStage {
     return b;
   }
 
-  /** Qué dados se ven y con qué resultado cada uno. */
+  /** Qué piezas se ven y con qué resultado cada una (el d100 son dos d10). */
   private parts(kind: DieKind, result: string | null): { k: Kind | 'coin'; label: string | null }[] {
     if (kind === 'Moneda') return [{ k: 'coin', label: result }];
     if (kind === 'd100') {
@@ -185,17 +250,18 @@ export class DiceStage {
   private place(kind: DieKind, result: string | null) {
     this.scene.remove(...this.actors.map((a) => a.body.object));
     const parts = this.parts(kind, result);
-    const gap = parts.length > 1 ? 1.35 : 0;
     this.actors = parts.map(({ k, label }, i) => {
       const body = this.body(k);
-      const to = new Vector3((i - (parts.length - 1) / 2) * gap * 2, 0, 0);
-      const base = label ? body.rest(label) : body.rest('');
-      const final = kind === 'Moneda' ? REST_TILT.clone().multiply(base) : new Quaternion().setFromAxisAngle(Z, rand(-0.25, 0.25)).premultiply(REST_TILT).multiply(base);
+      const scale = k === 'coin' ? 1 : parts.length > 1 ? 0.95 : 1.15;
+      const to = new Vector3((i - (parts.length - 1) / 2) * 2.7, 0, body.height * scale);
+      // Un pequeño giro sobre la mesa para que no quede perfectamente alineado.
+      const yaw = k === 'd4' ? rand(-0.15, 0.15) : rand(-0.35, 0.35);
+      const final = body.rest(label ?? '').premultiply(new Quaternion().setFromAxisAngle(Z, yaw));
       body.object.position.copy(to);
       body.object.quaternion.copy(final);
-      body.object.scale.setScalar(kind === 'Moneda' ? 1 : parts.length > 1 ? 0.95 : 1.2);
+      body.object.scale.setScalar(scale);
       this.scene.add(body.object);
-      return { body, from: to.clone(), to, axis: new Vector3(1, 0, 0), turns: 0, final };
+      return { body, scale, from: to.clone(), to, axis: new Vector3(1, 0, 0), turns: 0, final };
     });
   }
 
@@ -206,32 +272,38 @@ export class DiceStage {
     this.render();
   }
 
-  /** Lanza y resuelve cuando el dado (o la moneda) queda quieto mostrando `result`. */
-  roll(kind: DieKind, result: string): Promise<void> {
+  /**
+   * Lanza y resuelve cuando la pieza queda quieta mostrando `result`.
+   * `calm`: tirada corta, sin rebotes ni grandes giros (para "reducir movimiento").
+   */
+  roll(kind: DieKind, result: string, calm = false): Promise<void> {
     cancelAnimationFrame(this.raf);
     this.place(kind, result);
     const coin = kind === 'Moneda';
     const half = this.halfWidth();
-    // Los dados entran rodando desde un costado; la moneda se lanza hacia arriba desde su lugar.
     const side = Math.random() < 0.5 ? -1 : 1;
     for (const [i, a] of this.actors.entries()) {
       if (coin) {
         a.axis = new Vector3(1, rand(-0.15, 0.15), 0).normalize();
-        a.turns = 2 * Math.PI * (5 + Math.floor(rand(0, 2)));
+        a.turns = 2 * Math.PI * (calm ? 1 : 5 + Math.floor(rand(0, 2)));
       } else {
-        a.from = new Vector3(side * (half + 1.6 + i * 0.8), rand(-1.2, 1.2), 0);
-        const dir = a.to.clone().sub(a.from).normalize();
+        // Entra rodando desde un costado (o, con calma, desde muy cerca).
+        a.from = calm
+          ? a.to.clone().add(new Vector3(side * 1.1, rand(-0.4, 0.4), 0))
+          : new Vector3(side * (half + 1.6 + i * 0.8), rand(-1.4, 1.4), a.to.z);
+        const dir = a.to.clone().sub(a.from).setZ(0).normalize();
         // Rodar sobre la mesa: el eje es perpendicular a la dirección y a la normal de la mesa.
-        a.axis = Z.clone().cross(dir).add(new Vector3(rand(-0.3, 0.3), rand(-0.3, 0.3), rand(-0.3, 0.3))).normalize();
-        a.turns = a.to.distanceTo(a.from) / 0.9 + rand(1.5, 3);
+        const wobble = calm ? 0 : 0.3;
+        a.axis = Z.clone().cross(dir).add(new Vector3(rand(-wobble, wobble), rand(-wobble, wobble), rand(-wobble, wobble))).normalize();
+        a.turns = calm ? Math.PI / 2 : a.to.distanceTo(a.from) / 0.9 + rand(1.5, 3);
       }
     }
-    const ms = coin ? FLIP_MS : ROLL_MS;
+    const ms = calm ? CALM_MS : coin ? FLIP_MS : ROLL_MS;
     const t0 = performance.now();
     return new Promise((resolve) => {
       const frame = (now: number) => {
         const t = Math.min(1, (now - t0) / ms);
-        for (const a of this.actors) this.pose(a, t, coin);
+        for (const a of this.actors) this.pose(a, t, coin, calm);
         this.render();
         if (t < 1) this.raf = requestAnimationFrame(frame);
         else resolve();
@@ -240,21 +312,25 @@ export class DiceStage {
     });
   }
 
-  private pose(a: Actor, t: number, coin: boolean) {
+  private pose(a: Actor, t: number, coin: boolean, calm: boolean) {
     const o = a.body.object;
+    const rest = a.to.z;
     if (coin) {
-      // Sube y baja (se acerca a la cámara), girando cada vez más lento hasta caer.
+      // Sube (se acerca a la cámara) y baja girando cada vez más lento; al caer da un saltito.
       const air = Math.min(1, t / 0.82);
       const land = t > 0.82 ? (t - 0.82) / 0.18 : 0;
-      o.position.set(a.to.x, a.to.y, 8.4 * air * (1 - air) + 0.25 * Math.sin(Math.PI * land) * (1 - land));
+      const up = calm ? 1.2 : 8.4;
+      o.position.set(a.to.x, a.to.y, rest + up * air * (1 - air) + 0.2 * Math.sin(Math.PI * land) * (1 - land));
       const left = a.turns * (1 - air) ** 1.6;
       o.quaternion.copy(a.final).premultiply(new Quaternion().setFromAxisAngle(a.axis, -left));
       return;
     }
     const e = easeOut(t);
     o.position.lerpVectors(a.from, a.to, e);
-    // Rebotes cada vez más bajos.
-    o.position.z = 1.6 * (1 - t) ** 2 * Math.abs(Math.cos(3 * Math.PI * t));
+    // Mientras gira, el centro va a la altura de su punta más larga, para no atravesar la mesa.
+    const spinning = a.body.reach * a.scale - rest;
+    const bounce = calm ? 0 : 1.5 * (1 - t) ** 2 * Math.abs(Math.cos(3 * Math.PI * t));
+    o.position.z = rest + spinning * (1 - e) + bounce;
     o.quaternion.copy(a.final).premultiply(new Quaternion().setFromAxisAngle(a.axis, -a.turns * (1 - e)));
   }
 

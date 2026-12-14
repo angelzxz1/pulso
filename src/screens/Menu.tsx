@@ -30,13 +30,13 @@ export function Menu() {
   const timers = useRef<number[]>([]);
   useEffect(() => () => timers.current.forEach(clearTimeout), []);
 
-  // Dados en 3D (Three.js se carga solo aquí). Sin WebGL o con movimiento reducido quedan los planos.
+  // Dados en 3D (Three.js se carga solo aquí). Sin WebGL quedan los planos.
+  // Con "reducir movimiento" también ruedan, pero con una tirada corta y tranquila.
   const canvas = useRef<HTMLCanvasElement>(null);
   const stage = useRef<DiceStage | null>(null);
   const [ready, setReady] = useState(false);
   const [rolling, setRolling] = useState<DieKind | null>(null);
   useEffect(() => {
-    if (reduced) return;
     let alive = true;
     (async () => {
       const m = await import('../dice3d/scene');
@@ -55,23 +55,24 @@ export function Menu() {
       stage.current = null;
       setReady(false);
     };
-  }, [reduced]);
+  }, []);
 
   const throwDie = (kind: DieKind) => {
     if (busy.current) return;
     const final = rollFace(kind);
-    if (reduced) {
-      roll(kind, final);
-      return;
-    }
     if (stage.current) {
       busy.current = true;
       setRolling(kind);
-      void stage.current.roll(kind, final).then(() => {
+      void stage.current.roll(kind, final, reduced).then(() => {
         roll(kind, final);
         setRolling(null);
         busy.current = false;
       });
+      return;
+    }
+    // Dados planos (sin WebGL): con "reducir movimiento", el resultado sin animación.
+    if (reduced) {
+      roll(kind, final);
       return;
     }
     busy.current = true;
@@ -113,7 +114,7 @@ export function Menu() {
             {!rolling && !anim && dice.lastResult ? <strong> · {dice.lastResult}</strong> : null}
           </span>
           <div className={s.stage}>
-            {!reduced && <canvas ref={canvas} className={`${s.canvas} ${ready ? '' : s.hidden}`} aria-hidden="true" />}
+            <canvas ref={canvas} className={`${s.canvas} ${ready ? '' : s.hidden}`} aria-hidden="true" />
             {!ready && (
           <div className={isCoin ? s.coinStage : undefined}>
             <div key={anim?.key ?? 'still'} className={anim ? (isCoin ? s.flip : s.spin) : undefined}>

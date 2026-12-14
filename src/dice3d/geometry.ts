@@ -22,6 +22,12 @@ export interface Face {
   /** Distancia del centro de la cara a su borde más cercano y a su vértice más lejano. */
   inradius: number;
   outradius: number;
+  center: Vector3;
+  right: Vector3;
+  /** Vértices de la cara, en orden alrededor de ella. */
+  verts: Vector3[];
+  /** Distancia del centro del dado al plano de la cara: la altura del dado apoyado en ella. */
+  dist: number;
 }
 
 export interface DieShape {
@@ -141,7 +147,10 @@ export function buildShape(kind: Exclude<DieKind, 'Moneda'>, labels: string[]): 
     }
     geometry.addGroup(start, c.tris.length * 3, i);
     start += c.tris.length * 3;
-    faces[i] = { label: labels[order[i]], normal: c.normal.clone(), up, inradius, outradius };
+    faces[i] = {
+      label: labels[order[i]], normal: c.normal.clone(), up, inradius, outradius,
+      center, right, verts: ordered, dist: center.dot(c.normal),
+    };
   });
   geometry.setAttribute('position', new Float32BufferAttribute(positions, 3));
   geometry.setAttribute('normal', new Float32BufferAttribute(normals, 3));
@@ -160,11 +169,33 @@ function sortAround(verts: Vector3[], center: Vector3, normal: Vector3): Vector3
   });
 }
 
-/** Giro que deja la cara mirando a la cámara (+z), con su número derecho (+y). */
+/** Giro que deja la cara hacia arriba (+z, la normal de la mesa), con su número derecho (+y, hacia el fondo). */
 export function faceToCamera(face: Face): Quaternion {
   const right = face.up.clone().cross(face.normal).normalize();
   const basis = new Matrix4().makeBasis(right, face.up, face.normal);
   return new Quaternion().setFromRotationMatrix(basis).invert();
+}
+
+/**
+ * d4: como en los reales, cada punta tiene su número y el resultado es el de la punta de arriba.
+ * Devuelve las 4 puntas con su número (1–4).
+ */
+export function d4Vertices(faces: Face[]): { label: string; at: Vector3 }[] {
+  const all: Vector3[] = [];
+  for (const f of faces) for (const v of f.verts) if (!all.some((w) => w.distanceTo(v) < 1e-4)) all.push(v);
+  return all.map((at, i) => ({ label: String(i + 1), at }));
+}
+
+/**
+ * Giro que deja la punta `vertex` hacia arriba (+z), apoyado en la cara opuesta, con una de las
+ * caras que la tocan de frente a quien mira (hacia −y), para leer el número derecho en la punta.
+ */
+export function vertexUp(vertex: Vector3, faces: Face[]): Quaternion {
+  const q = new Quaternion().setFromUnitVectors(vertex.clone().normalize(), new Vector3(0, 0, 1));
+  const front = faces.find((f) => f.verts.some((v) => v.distanceTo(vertex) < 1e-4))!;
+  const n = front.normal.clone().applyQuaternion(q);
+  const yaw = -Math.PI / 2 - Math.atan2(n.y, n.x);
+  return new Quaternion().setFromAxisAngle(new Vector3(0, 0, 1), yaw).multiply(q);
 }
 
 /** Etiquetas de las caras. El d100 son dos d10: decenas (00–90) y unidades (0–9). */
