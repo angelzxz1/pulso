@@ -49,9 +49,9 @@ test('flujo principal: nueva partida, reloj, vida, panel y dados', async ({ page
 
   // Dados.
   await page.getByRole('button', { name: 'Menú' }).click();
-  await page.getByRole('button', { name: 'Lanzar d20' }).click();
+  await page.getByRole('button', { name: 'Lanzar d20', exact: true }).click();
   await page.waitForTimeout(1600);
-  await page.getByRole('button', { name: 'Lanzar d6' }).click();
+  await page.getByRole('button', { name: 'Lanzar d6', exact: true }).click();
   await page.waitForTimeout(1600);
   await expect(page.getByText(/Antes: d20: \d+/)).toBeVisible();
 });
@@ -169,4 +169,32 @@ test('la política de privacidad está publicada', async ({ page }) => {
   await page.goto('/privacidad.html');
   await expect(page.getByRole('heading', { name: 'Política de privacidad de Pulso' })).toBeVisible();
   await expect(page.getByText('Pulso no recoge, no envía y no comparte ningún dato personal.')).toBeVisible();
+});
+
+test('tocar la mesa de los dados vuelve a lanzar el último', async ({ page }) => {
+  await page.getByRole('button', { name: 'Empezar partida' }).click();
+  await page.getByRole('button', { name: 'Menú' }).click();
+  await page.getByRole('button', { name: 'Lanzar d6', exact: true }).click();
+  await page.waitForTimeout(1600);
+  await page.getByRole('button', { name: 'Lanzar d6 otra vez' }).click();
+  await page.waitForTimeout(1600);
+  await expect(page.getByText(/Antes: d6: \d/)).toBeVisible();
+  await expect(page.getByText('Los dados en 3D no están disponibles', { exact: false })).toHaveCount(0);
+});
+
+test('sin WebGL avisa y usa los dados planos', async ({ page }) => {
+  await page.addInitScript(() => {
+    const orig = HTMLCanvasElement.prototype.getContext;
+    // @ts-expect-error: simular un navegador sin WebGL
+    HTMLCanvasElement.prototype.getContext = function (type: string, ...rest: unknown[]) {
+      return type.startsWith('webgl') ? null : orig.call(this, type, ...(rest as []));
+    };
+  });
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Empezar partida' }).click();
+  await page.getByRole('button', { name: 'Menú' }).click();
+  await expect(page.getByText(/Los dados en 3D no están disponibles: este navegador no tiene WebGL/)).toBeVisible();
+  await page.getByRole('button', { name: 'Lanzar d20', exact: true }).click();
+  await page.waitForTimeout(1600);
+  await expect(page.getByText(/^d20 · \d+$/)).toBeVisible();
 });

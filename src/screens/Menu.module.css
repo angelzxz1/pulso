@@ -23,6 +23,9 @@
 }
 .die[aria-pressed='true'] { background: var(--selected-bg); color: var(--selected-fg); border-color: var(--selected-bg); }
 .help { margin: 0; font-size: 12px; color: var(--text-muted); }
+.fail { margin: 0; font-size: 12px; color: var(--alert); }
+.result { cursor: pointer; -webkit-tap-highlight-color: transparent; user-select: none; }
+.result:focus-visible { outline: 2px solid var(--text-2); outline-offset: 2px; }
 
 .rowBtn {
   display: flex; align-items: center; justify-content: space-between; min-height: 52px; padding: 0 16px;

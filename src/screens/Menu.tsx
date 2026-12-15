@@ -36,19 +36,37 @@ export function Menu() {
   const stage = useRef<DiceStage | null>(null);
   const [ready, setReady] = useState(false);
   const [rolling, setRolling] = useState<DieKind | null>(null);
+  /** Por qué no arrancaron los dados en 3D (se avisa debajo de los dados). */
+  const [fail, setFail] = useState<string | null>(null);
   useEffect(() => {
     let alive = true;
     (async () => {
-      const m = await import('../dice3d/scene');
-      if (!alive || !canvas.current || !m.hasWebGL()) return;
+      let m: typeof import('../dice3d/scene');
+      try {
+        m = await import('../dice3d/scene');
+      } catch (e) {
+        console.warn('Dados 3D: no se pudo cargar', e);
+        if (alive) setFail('no se pudieron cargar');
+        return;
+      }
+      if (!alive || !canvas.current) return;
+      if (!m.hasWebGL()) {
+        setFail('este navegador no tiene WebGL (¿está apagada la aceleración gráfica?)');
+        return;
+      }
       await document.fonts.load("600 100px 'Space Grotesk'").catch(() => undefined);
       if (!alive || !canvas.current) return;
-      const st = new m.DiceStage(canvas.current);
-      const d = useApp.getState().dice;
-      st.show(d.lastDie, d.lastResult || null);
-      stage.current = st;
-      setReady(true);
-    })().catch(() => undefined);
+      try {
+        const st = new m.DiceStage(canvas.current);
+        const d = useApp.getState().dice;
+        st.show(d.lastDie, d.lastResult || null);
+        stage.current = st;
+        setReady(true);
+      } catch (e) {
+        console.warn('Dados 3D: no se pudieron iniciar', e);
+        setFail(`no se pudieron iniciar (${e instanceof Error ? e.message : String(e)})`);
+      }
+    })();
     return () => {
       alive = false;
       stage.current?.dispose();
@@ -108,7 +126,20 @@ export function Menu() {
 
       <section className={s.section} aria-labelledby="h-dice">
         <h2 id="h-dice" className="section-label">Lanzar dados</h2>
-        <div className={s.result}>
+        {/* Tocar la mesa vuelve a lanzar el último dado. */}
+        <div
+          className={s.result}
+          role="button"
+          tabIndex={0}
+          aria-label={`Lanzar ${dice.lastDie === 'Moneda' ? 'moneda' : dice.lastDie} otra vez`}
+          onClick={() => throwDie(dice.lastDie)}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter' || e.key === ' ') {
+              e.preventDefault();
+              throwDie(dice.lastDie);
+            }
+          }}
+        >
           <span className={s.dieName}>
             {kind}
             {!rolling && !anim && dice.lastResult ? <strong> · {dice.lastResult}</strong> : null}
@@ -134,8 +165,8 @@ export function Menu() {
           <p className={s.before}>
             {dice.history.length ? `Antes: ${dice.history.join(' · ')}` : ' '}
           </p>
-          <p className="sr-only" aria-live="polite">{!anim && !rolling && dice.lastResult ? `${dice.lastDie}: ${dice.lastResult}` : ''}</p>
         </div>
+        <p className="sr-only" aria-live="polite">{!anim && !rolling && dice.lastResult ? `${dice.lastDie}: ${dice.lastResult}` : ''}</p>
 
         <div className={s.grid}>
           {DICE.map((d) => (
@@ -150,7 +181,12 @@ export function Menu() {
             </button>
           ))}
         </div>
-        <p className={s.help}>Toca un dado para lanzarlo. Tócalo otra vez para repetir.</p>
+        <p className={s.help}>Toca un dado para lanzarlo. Para repetir, tócalo otra vez o toca la mesa.</p>
+        {fail && (
+          <p className={s.fail} role="status">
+            Los dados en 3D no están disponibles: {fail}. Se usan los dados planos.
+          </p>
+        )}
       </section>
 
       {hasLayoutChoice(players.length, tablet) && (
