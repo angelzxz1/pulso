@@ -10,6 +10,7 @@ import { Switch } from './Controls';
 export function ClockAlerts() {
   const game = useApp((st) => st.game);
   const alerts = useApp((st) => st.alerts);
+  const timeOut = useApp((st) => st.timeOut);
   const now = useNow(250);
   const prev = useRef<{ id: string; ms: number } | null>(null);
 
@@ -28,10 +29,11 @@ export function ClockAlerts() {
     const ms = playerClockNow(game, p, now);
     const alert = prev.current?.id === p.id ? crossedAlert(prev.current.ms, ms) : null;
     prev.current = { id: p.id, ms };
+    if (ms <= 0 && game.tournament?.timeout === 'now' && !p.outOverride) timeOut(p.id);
     if (!alert) return;
     if (alerts.vibrate) vibrateOnce();
     if (alerts.sound) playAlert(alert);
-  }, [game, now, alerts]);
+  }, [game, now, alerts, timeOut]);
   return null;
 }
 

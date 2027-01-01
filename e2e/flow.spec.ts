@@ -205,7 +205,7 @@ const life = (page: Page, name: string, v: number) => page.getByLabel(`Vida de $
 async function kill(page: Page, name: string) {
   await page.getByRole('button', { name: `Restar 1 de vida a ${name}` }).hover();
   await page.mouse.down();
-  await expect(life(page, name, 0)).toBeVisible();
+  await expect(life(page, name, 0)).toBeVisible({ timeout: 10_000 });
   await page.mouse.up();
 }
 

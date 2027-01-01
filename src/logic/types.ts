@@ -75,6 +75,17 @@ export interface Game {
   round: number;
   /** Queda uno solo en pie, pero la mesa eligió seguir jugando. */
   endDismissed: boolean;
+  /** Mesa de un torneo conectado. */
+  tournament?: {
+    id: string;
+    tableId: string;
+    round: number;
+    table: number;
+    /** Qué pasa al quedarse sin tiempo. */
+    timeout: 'turn' | 'now' | 'warn';
+    /** Jugadores eliminados, del primero al último en caer. */
+    outs: string[];
+  };
 }
 
 export type DieKind = 'Moneda' | 'd4' | 'd6' | 'd8' | 'd10' | 'd12' | 'd20' | 'd100';

@@ -1,0 +1,13 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "pulso-torneos",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-12-01",
+  "workers_dev": false,
+  "routes": [{ "pattern": "api.pulsotracker.com", "custom_domain": true }],
+  // Una sala por torneo. El plan gratuito solo admite las que guardan en SQLite.
+  "durable_objects": { "bindings": [{ "name": "ROOMS", "class_name": "TournamentRoom" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["TournamentRoom"] }],
+  // Torneos nuevos por minuto desde una misma conexión.
+  "ratelimits": [{ "name": "CREATE_LIMIT", "namespace_id": "1001", "simple": { "limit": 10, "period": 60 } }]
+}

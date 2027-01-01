@@ -1,15 +1,17 @@
 import { useState } from 'react';
 import { Navigate, useNavigate, useParams } from 'react-router-dom';
-import { ConfirmSheet, Pills, Segmented, Sheet, Stepper, controls as c } from '../components/Controls';
+import { Connect, useLiveView } from '../components/Connect';
+import { ConfirmSheet, Segmented, Sheet, Stepper, controls as c } from '../components/Controls';
 import { ChevronLeft } from '../components/Icons';
+import { ResultSheet } from '../components/ResultSheet';
 import { formatDuration } from '../logic/clock';
 import {
   MAX_TABLE, MIN_PLAYERS, active, addPlayers, currentRound, dropPlayer, editTables, isDraft, minutesFor, movePlayer, nameTaken,
   prepareRound, renamePlayer, reshuffle, restorePlayer, resultsCsv, roundDone, setResult, showId, standings, standingsCsv,
   startRound, swapPlayers, tablePoints, tableSizes, tablesOk, type Tournament, type TournamentPlayer, type TournamentRules,
-  type TournamentTable,
 } from '../logic/tournament';
 import { useNow } from '../state/hooks';
+import { useLive } from '../state/live';
 import { saveText } from '../state/saveFile';
 import { useTournaments } from '../state/tournaments';
 import s from './Tournament.module.css';
@@ -18,7 +20,7 @@ type Update = (fn: (t: Tournament) => Tournament) => void;
 type Tab = 'round' | 'table' | 'players' | 'rules';
 
 const pts = (v: number) => v.toLocaleString('es');
-const ptsLabel = (v: number) => `${pts(v)} ${v === 1 ? 'pt' : 'pts'}`;
+export const ptsLabel = (v: number) => `${pts(v)} ${v === 1 ? 'pt' : 'pts'}`;
 const TIMEOUT: Record<TournamentRules['timeout'], string> = {
   turn: 'Sin tiempo, pierde al pasar el turno',
   now: 'Sin tiempo, pierde al instante',
@@ -43,6 +45,7 @@ export function TournamentScreen() {
         <span className={`${s.code} num`} aria-label={`Código del torneo: ${showId(t.id)}`}>{showId(t.id)}</span>
       </header>
       <h1 className={s.h1}>{t.name}</h1>
+      <Connect t={t} />
       {!t.startedAt ? (
         <Setup t={t} update={update} />
       ) : (
@@ -144,6 +147,7 @@ function AddPlayers({ t, update }: { t: Tournament; update: Update }) {
 
 function PlayerList({ t, update }: { t: Tournament; update: Update }) {
   const [editing, setEditing] = useState<TournamentPlayer | null>(null);
+  const seats = useLiveView(t.id)?.seats ?? {};
   return (
     <>
       <ul className={s.list}>
@@ -152,6 +156,7 @@ function PlayerList({ t, update }: { t: Tournament; update: Update }) {
             <span className={`${s.pos} num`}>{i + 1}</span>
             <span className={`${s.name} ${p.dropped ? s.dropped : ''}`}>{p.name}</span>
             {p.dropped && <span className={s.tag}>Retirado</span>}
+            {Object.hasOwn(seats, p.id) && <span className={s.tag}>{seats[p.id] ? 'Conectado' : 'Sin conexión'}</span>}
             {!t.endedAt && (
               <button className={s.textBtn} onClick={() => setEditing(p)} aria-label={`Editar a ${p.name}`}>Editar</button>
             )}
@@ -166,6 +171,8 @@ function PlayerList({ t, update }: { t: Tournament; update: Update }) {
 function EditPlayer({ t, player, update, onClose }: { t: Tournament; player: TournamentPlayer; update: Update; onClose: () => void }) {
   const [name, setName] = useState(player.name);
   const taken = nameTaken(t, name, player.id);
+  const send = useLive((st) => st.send);
+  const hasPhone = Object.hasOwn(useLiveView(t.id)?.seats ?? {}, player.id);
   const act = (fn: (x: Tournament) => Tournament) => {
     update(fn);
     onClose();
@@ -190,6 +197,11 @@ function EditPlayer({ t, player, update, onClose }: { t: Tournament; player: Tou
         ) : (
           <button type="button" className={c.secondary} onClick={() => act((x) => dropPlayer(x, player.id))}>
             {t.startedAt ? 'Retirar del torneo' : 'Quitar de la lista'}
+          </button>
+        )}
+        {hasPhone && (
+          <button type="button" className={c.secondary} onClick={() => { send({ type: 'freePlayer', playerId: player.id }); onClose(); }}>
+            Liberar su teléfono
           </button>
         )}
         {t.startedAt && !player.dropped && <p className={s.help}>Conserva sus puntos y no entra en las próximas mesas.</p>}
@@ -271,7 +283,7 @@ function Rules({ t, update }: { t: Tournament; update: Update }) {
             { value: 'warn', label: 'Solo se avisa y la mesa decide' },
           ]}
         />
-        <p className={s.help}>Por ahora el tiempo es informativo: se muestra en cada mesa para que ajusten su reloj.</p>
+        <p className={s.help}>Las mesas conectadas aplican estas reglas en su reloj. En las demás, el tiempo es informativo.</p>
       </section>
     </>
   );
@@ -373,7 +385,7 @@ function RoundTime({ startedAt, limit }: { startedAt: number; limit: number }) {
   );
 }
 
-function useNames(t: Tournament) {
+export function useNames(t: Tournament) {
   const byId = new Map(t.players.map((p) => [p.id, p.name]));
   return (id: string) => byId.get(id) ?? '—';
 }
@@ -446,7 +458,7 @@ function MoveSheet({ t, playerId, update, onClose }: { t: Tournament; playerId: 
   );
 }
 
-function TableHead({ t, n, size }: { t: Tournament; n: number; size: number }) {
+export function TableHead({ t, n, size }: { t: Tournament; n: number; size: number }) {
   return (
     <div className={s.cardHead}>
       <h3 className={s.h3}>Mesa {n}</h3>
@@ -458,8 +470,14 @@ function TableHead({ t, n, size }: { t: Tournament; n: number; size: number }) {
 function PlayedTables({ t, index, update }: { t: Tournament; index: number; update: Update }) {
   const [editing, setEditing] = useState<string | null>(null);
   const name = useNames(t);
+  const view = useLiveView(t.id);
+  const send = useLive((st) => st.send);
   const { tables } = t.rounds[index];
   const at = tables.findIndex((x) => x.id === editing);
+  const save = (places: Record<string, number> | null) => {
+    update((y) => setResult(y, index, tables[at].id, places));
+    setEditing(null);
+  };
   return (
     <div className={s.stack}>
       {tables.map((x, i) => {
@@ -478,6 +496,14 @@ function PlayedTables({ t, index, update }: { t: Tournament; index: number; upda
                 </li>
               ))}
             </ul>
+            {view?.phones[x.id] && !places && (
+              <div className={s.phone}>
+                <span className={`${s.help} ${s.grow}`}>
+                  Teléfono de {name(view.phones[x.id])} · {view.seats[view.phones[x.id]] ? 'conectado' : 'sin conexión'}
+                </span>
+                <button className={c.secondary} onClick={() => send({ type: 'freeTable', tableId: x.id })} aria-label={`Liberar la mesa ${i + 1}`}>Liberar</button>
+              </div>
+            )}
             {!t.endedAt && (
               <button className={places ? c.secondary : s.result} onClick={() => setEditing(x.id)} aria-label={`${places ? 'Corregir' : 'Anotar'} el resultado de la mesa ${i + 1}`}>
                 {places ? 'Corregir' : 'Anotar resultado'}
@@ -488,66 +514,21 @@ function PlayedTables({ t, index, update }: { t: Tournament; index: number; upda
       })}
       {at >= 0 && (
         <ResultSheet
-          t={t}
-          table={tables[at]}
-          n={at + 1}
+          title={`Resultado de la mesa ${at + 1}`}
+          players={tables[at].playerIds.map((p) => ({ id: p, name: name(p) }))}
+          places={tables[at].places ?? {}}
+          extra={tables[at].places ? { label: 'Borrar el resultado', onClick: () => save(null) } : undefined}
           onClose={() => setEditing(null)}
-          onSave={(places) => {
-            update((y) => setResult(y, index, tables[at].id, places));
-            setEditing(null);
-          }}
+          onSave={save}
         />
       )}
     </div>
   );
 }
 
-const PLACES = [1, 2, 3, 4, 5, 6];
-
-function ResultSheet(props: {
-  t: Tournament;
-  table: TournamentTable;
-  n: number;
-  onClose: () => void;
-  onSave: (places: Record<string, number> | null) => void;
-}) {
-  const { t, table } = props;
-  const name = useNames(t);
-  const [places, setPlaces] = useState<Record<string, number>>(table.places ?? {});
-  const ids = table.playerIds;
-  const winners = ids.filter((p) => places[p] === 1);
-  const valid = ids.every((p) => places[p]) && winners.length > 0;
-  return (
-    <Sheet title={`Resultado de la mesa ${props.n}`} onClose={props.onClose}>
-      <p className={s.help}>Elige el puesto de cada uno. Si cayeron a la vez, ponles el mismo.</p>
-      {ids.map((p) => (
-        <div key={p} className={s.placeRow}>
-          <span className={s.name}>{name(p)}</span>
-          <Pills label={`Puesto de ${name(p)}`} options={PLACES.slice(0, ids.length)} value={places[p]} onChange={(v) => setPlaces({ ...places, [p]: v })} />
-        </div>
-      ))}
-      {ids.length > 2 && (
-        <button
-          className={c.secondary}
-          disabled={winners.length !== 1}
-          onClick={() => setPlaces(Object.fromEntries(ids.map((p) => [p, p === winners[0] ? 1 : 2])))}
-        >
-          {winners.length === 1 ? `${name(winners[0])} eliminó a todos a la vez` : 'Eliminó a todos a la vez (elige quién ganó)'}
-        </button>
-      )}
-      {table.places && <button className={c.secondary} onClick={() => props.onSave(null)}>Borrar el resultado</button>}
-      <div className={c.row}>
-        <button className={c.ghost} onClick={props.onClose}>Cancelar</button>
-        <button className={c.primary} disabled={!valid} onClick={() => props.onSave(places)}>Guardar</button>
-      </div>
-    </Sheet>
-  );
-}
-
 /* ---------- Tabla ---------- */
 
 function Standings({ t }: { t: Tournament }) {
-  const rows = standings(t);
   const [error, setError] = useState(false);
   const round = currentRound(t);
   const missing = round && !isDraft(round) ? round.tables.filter((x) => !x.places).length : 0;
@@ -564,31 +545,7 @@ function Standings({ t }: { t: Tournament }) {
       <p className={s.help}>
         {t.endedAt ? 'Resultado final.' : missing ? `Tabla provisional: ${missing === 1 ? 'falta 1 mesa' : `faltan ${missing} mesas`} de la ronda ${t.rounds.length}.` : 'Con todas las mesas jugadas hasta ahora.'}
       </p>
-      <table className={s.standings}>
-        <thead>
-          <tr>
-            <th scope="col">#</th>
-            <th scope="col">Jugador</th>
-            {t.rules.tiebreak === 'wins' && <th scope="col">Ganadas</th>}
-            {t.rules.tiebreak === 'opponents' && <th scope="col">Rivales</th>}
-            <th scope="col">Puntos</th>
-          </tr>
-        </thead>
-        <tbody>
-          {rows.map((r) => (
-            <tr key={r.player.id} data-first={r.place === 1 && r.played > 0 ? true : undefined}>
-              <td className="num">{r.place}</td>
-              <th scope="row">
-                <span className={r.player.dropped ? s.dropped : undefined}>{r.player.name}</span>
-                {r.player.dropped && <span className={s.tag}> Retirado</span>}
-              </th>
-              {t.rules.tiebreak === 'wins' && <td className="num">{r.wins}</td>}
-              {t.rules.tiebreak === 'opponents' && <td className="num">{pts(r.opponents)}</td>}
-              <td className="num">{pts(r.points)}</td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
+      <StandingsTable t={t} />
       <section className={s.section}>
         <h2 className="section-label">Exportar a Excel (.csv)</h2>
         <div className={c.row}>
@@ -598,5 +555,37 @@ function Standings({ t }: { t: Tournament }) {
         {error && <p className={s.warn} role="alert">No se pudo guardar el archivo.</p>}
       </section>
     </>
+  );
+}
+
+/** `me`: jugador que se resalta. */
+export function StandingsTable({ t, me }: { t: Tournament; me?: string }) {
+  const rows = standings(t);
+  return (
+    <table className={s.standings}>
+      <thead>
+        <tr>
+          <th scope="col">#</th>
+          <th scope="col">Jugador</th>
+          {t.rules.tiebreak === 'wins' && <th scope="col">Ganadas</th>}
+          {t.rules.tiebreak === 'opponents' && <th scope="col">Rivales</th>}
+          <th scope="col">Puntos</th>
+        </tr>
+      </thead>
+      <tbody>
+        {rows.map((r) => (
+          <tr key={r.player.id} data-me={r.player.id === me || undefined} data-first={r.place === 1 && r.played > 0 ? true : undefined}>
+            <td className="num">{r.place}</td>
+            <th scope="row">
+              <span className={r.player.dropped ? s.dropped : undefined}>{r.player.name}</span>
+              {r.player.dropped && <span className={s.tag}> Retirado</span>}
+            </th>
+            {t.rules.tiebreak === 'wins' && <td className="num">{r.wins}</td>}
+            {t.rules.tiebreak === 'opponents' && <td className="num">{pts(r.opponents)}</td>}
+            <td className="num">{pts(r.points)}</td>
+          </tr>
+        ))}
+      </tbody>
+    </table>
   );
 }

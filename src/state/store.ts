@@ -1,10 +1,10 @@
 import { create } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';
-import { tapClock } from '../logic/clock';
 import { createGame, upgradeGame, type SeatConfig } from '../logic/game';
 import { changeMarker, changePlayer, changeRound, finishGame, undoLast, type UndoEntry } from '../logic/history';
 import { applyRoll, INITIAL_DICE } from '../logic/dice';
 import type { LayoutStyle } from '../logic/layout';
+import { loseOnTime, tapWithRules, trackOuts } from '../logic/tournamentGame';
 import type { DiceState, DieKind, FinishedGame, Game, GameSettings, Marker, Player } from '../logic/types';
 import { COLOR_NAMES, DEFAULT_SETTINGS, PLAYER_COLORS } from '../logic/types';
 import { appStorage } from './storage';
@@ -50,6 +50,10 @@ interface AppState extends Persisted {
   setAlerts: (patch: Partial<Alerts>) => void;
   setShake: (on: boolean) => void;
   startGame: () => void;
+  /** Abre una partida ya armada (la de una mesa de torneo). */
+  openGame: (game: Game) => void;
+  /** El jugador se quedó sin tiempo y las reglas dicen que pierde al instante. */
+  timeOut: (playerId: string) => void;
   endGame: () => void;
   /** Guarda la partida en curso en "Partidas guardadas" y la termina. */
   saveGame: (winnerId: string | null) => void;
@@ -65,6 +69,8 @@ interface AppState extends Persisted {
   roll: (kind: DieKind, faces: string[]) => void;
   setDiceCount: (count: number) => void;
 }
+
+const tracked = (r: { game: Game; undo: UndoEntry[] }) => ({ game: trackOuts(r.game), undo: r.undo });
 
 /** Datos de la versión 1: nombres "Jugador N", partida sin turnos ni historial y un solo dado. */
 function migrate(old: unknown, version: number): Persisted {
@@ -102,6 +108,11 @@ export const useApp = create<AppState>()(
       setAlerts: (patch) => set({ alerts: { ...get().alerts, ...patch } }),
       setShake: (shake) => set({ shake }),
       startGame: () => set({ game: createGame(get().settings, get().seats, Date.now()), undo: [] }),
+      openGame: (game) => set({ game, undo: [] }),
+      timeOut: (playerId) => {
+        const { game, undo } = get();
+        if (game) set(tracked(loseOnTime(game, undo, playerId, Date.now())));
+      },
       endGame: () => set({ game: null, undo: [] }),
       saveGame: (winnerId) => {
         const { game, finished } = get();
@@ -110,12 +121,12 @@ export const useApp = create<AppState>()(
       },
       deleteFinished: (id) => set({ finished: get().finished.filter((f) => f.id !== id) }),
       tap: (playerId) => {
-        const g = get().game;
-        if (g) set({ game: tapClock(g, playerId, Date.now()) });
+        const { game, undo } = get();
+        if (game) set(tracked(tapWithRules(game, undo, playerId, Date.now())));
       },
       updatePlayer: (playerId, fn) => {
         const { game, undo } = get();
-        if (game) set(changePlayer(game, undo, playerId, fn, Date.now()));
+        if (game) set(tracked(changePlayer(game, undo, playerId, fn, Date.now())));
       },
       setMarker: (marker, playerId) => {
         const { game, undo } = get();
@@ -137,7 +148,7 @@ export const useApp = create<AppState>()(
         const { game, undo } = get();
         const r = game && undoLast(game, undo);
         if (!r) return null;
-        set({ game: r.game, undo: r.undo });
+        set(tracked({ game: r.game, undo: r.undo }));
         return r.label;
       },
       roll: (kind, faces) => set({ dice: applyRoll(get().dice, kind, faces) }),

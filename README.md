@@ -11,6 +11,7 @@ La fuente de verdad es [`ESPECIFICACION.md`](ESPECIFICACION.md); las capturas es
 |---|---|
 | Nombre | Pulso |
 | Subtítulo en tiendas | Vida y reloj para tu mesa |
+| Servidor de torneos | `server/`: Cloudflare Worker con una sala (Durable Object) por torneo. Local: `npm install` y `npm run dev` en `server/`. **Aún sin publicar**; la app solo ofrece conectar mesas si se compila con `VITE_API_URL` |
 | Web | https://pulsotracker.com (Cloudflare Pages: build `npm run build`, salida `dist`; cada push a `main` publica) |
 | Identificador (Android `applicationId` / iOS Bundle ID) | `com.angelzxz1.pulso` — **no cambiarlo** después de la primera subida a las tiendas |
 

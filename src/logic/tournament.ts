@@ -70,7 +70,8 @@ export const DEFAULT_RULES: TournamentRules = {
 
 export const MIN_PLAYERS = 2;
 export const MAX_TABLE = 6;
-const ID_CHARS = '23456789ABCDEFGHJKMNPQRSTUVWXYZ';
+/** Sin letras ni números que se confundan. */
+export const ID_CHARS = '23456789ABCDEFGHJKMNPQRSTUVWXYZ';
 
 export function tournamentId(): string {
   return Array.from({ length: 8 }, () => ID_CHARS[randomInt(ID_CHARS.length) - 1]).join('');
