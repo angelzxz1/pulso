@@ -65,13 +65,12 @@ Publicarlo (una vez), en este orden:
 ```bash
 cd server
 npx wrangler login                    # abre el navegador; autoriza la cuenta de Cloudflare
-npx wrangler secret put ADMIN_KEY     # una clave larga, para borrar un torneo a pedido de alguien
-npm run deploy                        # crea api.pulsotracker.com
+npm run deploy                        # crea api.pulsotracker.com y admin.pulsotracker.com
 ```
 
 La web y la app lo usan por `.env.production` (`VITE_API_URL`). Después de cambiar algo en `server/` o en la lógica compartida: `npm run deploy` en `server/` **antes** de publicar la web.
 
-Borrar un torneo como administrador: `curl -X DELETE -H "Authorization: Bearer CLAVE" https://api.pulsotracker.com/t/ID_SIN_GUION`
+**Administrar torneos:** https://admin.pulsotracker.com. Con la contraseña se busca un torneo por su ID y se puede ocultar, quitar un nombre o borrarlo. La contraseña (14 caracteres o más) se pone o se cambia con doble clic en `server/poner-clave.cmd`. En local: `npm run dev:admin`.
 
 - Sin cuentas. El organizador tiene un código privado de 24 caracteres y los jugadores uno de 14; el servidor guarda solo el hash del código privado y de la clave de cada teléfono.
 - El organizador edita en su teléfono y el servidor acepta el cambio solo si parte de la última versión; si no, la app junta los cambios (`mergeTournament`) y reintenta. Los resultados se juntan mesa por mesa.

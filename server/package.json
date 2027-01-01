@@ -4,7 +4,8 @@
   "type": "module",
   "scripts": {
     "dev": "wrangler dev --port 8787",
-    "dev:expire": "wrangler dev --port 8788 --var RETENTION_MS:3000 --var ADMIN_KEY:prueba",
+    "dev:expire": "wrangler dev --port 8788 --var RETENTION_MS:3000",
+    "dev:admin": "wrangler dev --port 8789 --host admin.pulsotracker.com --var ADMIN_KEY:prueba-de-administrador",
     "check": "tsc --noEmit",
     "deploy": "wrangler deploy"
   },

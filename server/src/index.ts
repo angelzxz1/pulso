@@ -1,12 +1,14 @@
 import { DurableObject } from 'cloudflare:workers';
 import { applyMessage, expire, heldTable, isTournament, openTable, savedGameOk, seatOf, type ClientMsg, type LiveError, type Room, type Sender } from '../../src/logic/live';
-import type { Tournament } from '../../src/logic/tournament';
+import { renamePlayer, type Tournament } from '../../src/logic/tournament';
+import { adminPage } from './admin';
 
 interface Env {
   ROOMS: DurableObjectNamespace<TournamentRoom>;
   CREATE_LIMIT: RateLimit;
   LOOK_LIMIT: RateLimit;
-  /** Clave del administrador para borrar un torneo a pedido de alguien (`wrangler secret put ADMIN_KEY`). */
+  LOGIN_LIMIT: RateLimit;
+  /** Contraseña de admin.pulsotracker.com (`poner-clave.cmd`). */
   ADMIN_KEY?: string;
   /** Solo para probar el borrado en local. */
   RETENTION_MS?: string;
@@ -30,9 +32,37 @@ async function sha256(text: string): Promise<string> {
   return [...new Uint8Array(hash)].map((b) => b.toString(16).padStart(2, '0')).join('');
 }
 
+/** Una contraseña corta se podría adivinar probando. */
+const MIN_ADMIN_KEY = 14;
+
+/** admin.pulsotracker.com: la página y lo que pide, siempre con la contraseña. */
+async function admin(req: Request, url: URL, env: Env): Promise<Response> {
+  const answer = (status: number, body: object) => Response.json(body, { status, headers: { 'Cache-Control': 'no-store' } });
+  if (url.pathname === '/' && req.method === 'GET') return adminPage();
+  const m = /^\/api\/(?:login|t\/([2-9A-HJKMNP-Z]{8}))$/.exec(url.pathname);
+  if (!m) return answer(404, { error: 'notfound' });
+  if (!(await env.LOGIN_LIMIT.limit({ key: req.headers.get('CF-Connecting-IP') ?? '' })).success) return answer(429, { error: 'busy' });
+  if (!env.ADMIN_KEY) return answer(503, { error: 'nokey' });
+  const sent = req.headers.get('Authorization') ?? '';
+  if ((await sha256(sent)) !== (await sha256(`Bearer ${encodeURIComponent(env.ADMIN_KEY)}`))) return answer(403, { error: 'key' });
+  if (env.ADMIN_KEY.length < MIN_ADMIN_KEY) return answer(503, { error: 'shortkey' });
+  const id = m[1];
+  if (!id) return answer(200, { ok: true });
+  const room = env.ROOMS.get(env.ROOMS.idFromName(id));
+  if (req.method === 'DELETE') return (await room.erase()) ? answer(200, { ok: true }) : answer(404, { error: 'notfound' });
+  if (req.method === 'POST') {
+    const body = (await req.json().catch(() => null)) as { action?: unknown; playerId?: unknown } | null;
+    await room.adminChange(String(body?.action), String(body?.playerId));
+  } else if (req.method !== 'GET') return answer(405, { error: 'invalid' });
+  const found = await room.adminView();
+  return found ? answer(200, found) : answer(404, { error: 'notfound' });
+}
+
 export default {
   async fetch(req, env): Promise<Response> {
-    const m = /^\/t\/([2-9A-HJKMNP-Z]{8})(\/ws)?$/.exec(new URL(req.url).pathname);
+    const url = new URL(req.url);
+    if (url.hostname === 'admin.pulsotracker.com') return admin(req, url, env);
+    const m = /^\/t\/([2-9A-HJKMNP-Z]{8})(\/ws)?$/.exec(url.pathname);
     if (!m) return reply(404, { error: 'notfound' });
     const [, id, ws] = m;
     const room = env.ROOMS.get(env.ROOMS.idFromName(id));
@@ -46,12 +76,6 @@ export default {
       if (!(await env.LOOK_LIMIT.limit({ key: ip })).success) return reply(429, { error: 'busy' });
       const found = await room.results();
       return typeof found === 'string' ? reply(found === 'notfound' ? 404 : 403, { error: found }) : reply(200, found);
-    }
-    if (req.method === 'DELETE') {
-      if (!(await env.CREATE_LIMIT.limit({ key: ip })).success) return reply(429, { error: 'busy' });
-      const sent = req.headers.get('Authorization') ?? '';
-      if (!env.ADMIN_KEY || (await sha256(sent)) !== (await sha256(`Bearer ${env.ADMIN_KEY}`))) return reply(403, { error: 'key' });
-      return (await room.erase()) ? reply(200, { ok: true }) : reply(404, { error: 'notfound' });
     }
     if (req.method !== 'POST') return reply(405, { error: 'invalid' });
     const { success } = await env.CREATE_LIMIT.limit({ key: ip });
@@ -106,6 +130,31 @@ export class TournamentRoom extends DurableObject<Env> {
     if (!this.room) return 'notfound';
     if (this.room.hidden) return 'hidden';
     return this.room.doc.endedAt ? this.room.doc : 'playing';
+  }
+
+  adminView() {
+    if (!this.room) return null;
+    const { doc, hidden, touchedAt } = this.room;
+    return {
+      id: doc.id, name: doc.name, createdAt: doc.createdAt, touchedAt, hidden,
+      state: doc.endedAt ? 'terminado' : doc.startedAt ? 'en juego' : 'sin empezar',
+      players: doc.players.map(({ id, name }) => ({ id, name })),
+    };
+  }
+
+  adminChange(action: string, playerId: string): void {
+    const { room } = this;
+    if (!room) return;
+    let next = room;
+    if (action === 'hide' || action === 'show') next = { ...room, hidden: action === 'hide' };
+    if (action === 'anonymize') {
+      const i = room.doc.players.findIndex((p) => p.id === playerId);
+      const doc = i < 0 ? room.doc : renamePlayer(room.doc, playerId, `Jugador ${i + 1}`);
+      if (doc !== room.doc) next = { ...room, doc, version: room.version + 1 };
+    }
+    if (next === room) return;
+    this.save(next);
+    this.send(this.ctx.getWebSockets());
   }
 
   /** Borra todo y desconecta a todos. */
