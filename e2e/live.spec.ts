@@ -341,3 +341,25 @@ test('resultados por ID: en juego, terminados, ocultos, sin un nombre y borrados
   await search();
   await expect(guest.getByRole('alert')).toContainText('No hay ningún torneo');
 });
+
+test('torneo de 4: una sola mesa y 3 rondas', async ({ page, browser }) => {
+  const { link } = await organize(page, ['Ana', 'Beto', 'Caro', 'Dani']);
+  await expect(page.getByText('1 mesa de 4.')).toBeVisible();
+  const ana = await phone(browser, link, 'Ana');
+  await page.getByRole('button', { name: 'Empezar torneo' }).click();
+  for (const round of [1, 2, 3]) {
+    if (round > 1) await page.getByRole('button', { name: `Preparar la ronda ${round}` }).click();
+    await page.getByRole('button', { name: `Empezar la ronda ${round}` }).click();
+    await expect(ana.getByRole('heading', { name: `Ronda ${round} de 3` })).toBeVisible();
+    await useThis(ana);
+    await ana.getByRole('button', { name: 'Solo anotar el resultado' }).click();
+    for (const [i, name] of ['Ana', 'Beto', 'Caro', 'Dani'].entries()) {
+      await ana.getByRole('radiogroup', { name: `Puesto de ${name}` }).getByRole('radio', { name: String(i + 1) }).click();
+    }
+    await ana.getByRole('button', { name: 'Enviar' }).click();
+    await expect(ana.getByRole('row').filter({ hasText: 'Ana' }).getByRole('cell').last()).toHaveText(String(5 * round));
+  }
+  await page.getByRole('button', { name: 'Terminar torneo' }).click();
+  await page.getByRole('button', { name: 'Terminar', exact: true }).click();
+  await expect(ana.getByText('El torneo terminó. Quedaste en el puesto 1.')).toBeVisible();
+});

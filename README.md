@@ -11,8 +11,8 @@ La fuente de verdad es [`ESPECIFICACION.md`](ESPECIFICACION.md); las capturas es
 |---|---|
 | Nombre | Pulso |
 | Subtítulo en tiendas | Vida y reloj para tu mesa |
-| Servidor de torneos | `server/`: Cloudflare Worker con una sala (Durable Object) por torneo. Local: `npm install` y `npm run dev` en `server/`. **Aún sin publicar** (ver "Servidor de torneos") |
-| Web | https://pulsotracker.com (Cloudflare Pages: build `npm run build`, salida `dist`; cada push a `main` publica) |
+| Servidor de torneos | `server/`: Cloudflare Worker con una sala (Durable Object) por torneo. Local: `npm install` y `npm run dev` en `server/`. Publicado como Worker `pulso-torneos` en `api.pulsotracker.com` (ver "Servidor de torneos") |
+| Web | https://pulsotracker.com (Cloudflare, Worker `pulso`: build `npm run build`, salida `dist`; cada push a `main` publica) |
 | Identificador (Android `applicationId` / iOS Bundle ID) | `com.angelzxz1.pulso` — **no cambiarlo** después de la primera subida a las tiendas |
 
 No usar "Magic", "MTG" ni otras marcas de Wizards of the Coast en el nombre ni en el ícono.
@@ -29,6 +29,7 @@ npm install
 npm run dev          # servidor de desarrollo
 npm test             # pruebas de lógica (Vitest)
 npm run e2e          # flujo web (Playwright; la primera vez: npx playwright install chromium)
+npx playwright test -c playwright.iphone.config.ts   # lo mismo con el motor de Safari (antes: npx playwright install webkit)
 npm run build        # build de producción en dist/ (con service worker)
 npm run preview      # sirve dist/
 npm run cap:sync     # build + copia a android/ e ios/
@@ -52,7 +53,7 @@ server/         servidor de torneos (usa src/logic/live.ts y tournament.ts)
 
 ## Servidor de torneos
 
-Sin `VITE_API_URL` la app no ofrece conectar mesas ni buscar resultados. En local:
+`npm run dev` no usa el servidor público: sin `VITE_API_URL` no ofrece conectar mesas ni buscar resultados. En local:
 
 ```bash
 cd server && npm install && npm run dev                 # http://localhost:8787
@@ -68,7 +69,7 @@ npx wrangler secret put ADMIN_KEY     # una clave larga, para borrar un torneo a
 npm run deploy                        # crea api.pulsotracker.com
 ```
 
-Después, crear `.env.production` con `VITE_API_URL=https://api.pulsotracker.com`, compilar y publicar la web y la app.
+La web y la app lo usan por `.env.production` (`VITE_API_URL`). Después de cambiar algo en `server/` o en la lógica compartida: `npm run deploy` en `server/` **antes** de publicar la web.
 
 Borrar un torneo como administrador: `curl -X DELETE -H "Authorization: Bearer CLAVE" https://api.pulsotracker.com/t/ID_SIN_GUION`
 
