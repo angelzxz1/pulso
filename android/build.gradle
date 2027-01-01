@@ -27,3 +27,13 @@ allprojects {
 task clean(type: Delete) {
     delete rootProject.buildDir
 }
+
+// El plugin de archivos pide exactamente el JDK 21. Se compila con el JDK de Android Studio,
+// que puede ser más nuevo; el resultado sigue siendo para Java 21 (compileOptions del plugin).
+subprojects { p ->
+    if (p.name == 'capacitor-filesystem') {
+        p.afterEvaluate {
+            p.kotlin.jvmToolchain(JavaVersion.current().majorVersion as int)
+        }
+    }
+}

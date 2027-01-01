@@ -1,0 +1,88 @@
+import { useState } from 'react';
+import { useNavigate } from 'react-router-dom';
+import { ConfirmSheet, Sheet, controls as c } from '../components/Controls';
+import { ChevronLeft, ChevronRight } from '../components/Icons';
+import { showId, standings, type Tournament } from '../logic/tournament';
+import { useApp } from '../state/store';
+import { useTournaments } from '../state/tournaments';
+import s from './Tournament.module.css';
+
+const date = new Intl.DateTimeFormat('es', { day: 'numeric', month: 'short', year: 'numeric' });
+
+function summary(t: Tournament): string {
+  if (!t.startedAt) return 'Sin empezar';
+  if (!t.endedAt) return `Ronda ${t.rounds.length} de ${t.rules.rounds}`;
+  const first = standings(t).filter((x) => x.place === 1).map((x) => x.player.name);
+  return `${first.length > 1 ? 'Ganaron' : 'Ganó'} ${first.join(', ')}`;
+}
+
+export function Tournaments() {
+  const nav = useNavigate();
+  const hasGame = useApp((st) => !!st.game);
+  const { tournaments, create, remove } = useTournaments();
+  const [creating, setCreating] = useState(false);
+  const [name, setName] = useState('');
+  const [deleting, setDeleting] = useState<Tournament | null>(null);
+
+  return (
+    <main className={`screen ${s.page}`}>
+      <header className={c.header}>
+        <button className={c.back} onClick={() => nav('/', { replace: true })}>
+          <ChevronLeft /> {hasGame ? 'Mesa' : 'Nueva partida'}
+        </button>
+      </header>
+      <h1 className={s.h1}>Torneos</h1>
+      {tournaments.length === 0 && (
+        <p className={s.help}>Organiza un torneo de Commander: agrega a los jugadores, define los puntos y la app arma las mesas de cada ronda y lleva la tabla.</p>
+      )}
+      <ul className={s.list}>
+        {tournaments.map((t) => (
+          <li key={t.id} className={s.item}>
+            <button className={s.open} onClick={() => nav(`/torneo/${t.id}`)}>
+              <span className={s.grow}>
+                <span className={s.itemName}>{t.name}</span>
+                <span className={s.help}>{summary(t)} · {t.players.length} jugadores</span>
+                <span className={s.help}>{date.format(t.createdAt)} · {showId(t.id)}</span>
+              </span>
+              <ChevronRight />
+            </button>
+            <button className={s.textBtn} onClick={() => setDeleting(t)} aria-label={`Borrar el torneo ${t.name}`}>Borrar</button>
+          </li>
+        ))}
+      </ul>
+      <button className={c.primary} onClick={() => setCreating(true)}>Crear torneo</button>
+
+      {creating && (
+        <Sheet title="Crear torneo" onClose={() => setCreating(false)}>
+          <form
+            className={s.form}
+            onSubmit={(e) => {
+              e.preventDefault();
+              if (name.trim()) nav(`/torneo/${create(name.trim())}`);
+            }}
+          >
+            <label className={c.field}>
+              <span className={c.fieldLabel}>Nombre del torneo</span>
+              <input className={c.input} value={name} maxLength={40} onChange={(e) => setName(e.target.value)} autoComplete="off" required />
+            </label>
+            <div className={c.row}>
+              <button type="button" className={c.ghost} onClick={() => setCreating(false)}>Cancelar</button>
+              <button type="submit" className={c.primary} disabled={!name.trim()}>Crear</button>
+            </div>
+          </form>
+        </Sheet>
+      )}
+      {deleting && (
+        <ConfirmSheet
+          title={`¿Borrar el torneo "${deleting.name}" con sus resultados?`}
+          confirmLabel="Borrar"
+          onClose={() => setDeleting(null)}
+          onConfirm={() => {
+            remove(deleting.id);
+            setDeleting(null);
+          }}
+        />
+      )}
+    </main>
+  );
+}

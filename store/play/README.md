@@ -67,6 +67,7 @@ PARA TODA LA MESA
 • Dados en 3D: moneda, d4, d6, d8, d10, d12, d20 y d100, hasta 6 a la vez y con la suma. También sacudiendo el teléfono.
 • Sorteo de quién empieza.
 • Partidas guardadas en tu dispositivo: quién ganó, cuánto duró y el tiempo de cada uno.
+• Torneos de Commander: arma las mesas de cada ronda, suma los puntos y exporta la tabla.
 
 SIMPLE Y PRIVADA
 • Funciona sin internet.

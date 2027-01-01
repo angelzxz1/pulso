@@ -6,11 +6,14 @@ import { NewGame } from '../screens/NewGame';
 import { PlayerPanel } from '../screens/PlayerPanel';
 import { Records } from '../screens/Records';
 import { Table } from '../screens/Table';
+import { TournamentScreen } from '../screens/Tournament';
+import { Tournaments } from '../screens/Tournaments';
 import { ClockAlerts } from '../components/ClockAlerts';
 import { useKeepAwake } from '../state/hooks';
 import { runBackHandler } from '../state/back';
 import { isNative, lockOrientation } from '../state/platform';
 import { useApp } from '../state/store';
+import { useTournaments } from '../state/tournaments';
 
 /** Mesa, panel y menú: la partida está en curso y la pantalla no se apaga. */
 function GameLayout() {
@@ -46,8 +49,9 @@ function HardwareBack() {
     const sub = CapApp.addListener('backButton', () => {
       if (runBackHandler()) return;
       const { pathname, hasGame } = where.current;
-      if (hasGame && pathname !== '/mesa') nav('/mesa', { replace: true });
-      else if (pathname === '/partidas') nav('/nueva', { replace: true });
+      if (pathname.startsWith('/torneo/')) nav('/torneos', { replace: true });
+      else if (hasGame && pathname !== '/mesa') nav('/mesa', { replace: true });
+      else if (pathname === '/partidas' || pathname === '/torneos') nav('/nueva', { replace: true });
       else CapApp.minimizeApp().catch(() => {});
     });
     return () => {
@@ -67,12 +71,14 @@ function ScrollToTop() {
 }
 
 export function App() {
-  const [hydrated, setHydrated] = useState(() => useApp.persist.hasHydrated());
+  const ready = () => useApp.persist.hasHydrated() && useTournaments.persist.hasHydrated();
+  const [hydrated, setHydrated] = useState(ready);
   useEffect(() => {
     lockOrientation();
-    const unsub = useApp.persist.onFinishHydration(() => setHydrated(true));
-    if (useApp.persist.hasHydrated()) setHydrated(true);
-    return unsub;
+    const check = () => setHydrated(ready());
+    const unsubs = [useApp.persist.onFinishHydration(check), useTournaments.persist.onFinishHydration(check)];
+    check();
+    return () => unsubs.forEach((off) => off());
   }, []);
 
   if (!hydrated) return null;
@@ -85,6 +91,8 @@ export function App() {
         <Route path="/" element={<Home />} />
         <Route path="/nueva" element={<NewGame />} />
         <Route path="/partidas" element={<Records />} />
+        <Route path="/torneos" element={<Tournaments />} />
+        <Route path="/torneo/:id" element={<TournamentScreen />} />
         <Route element={<GameLayout />}>
           <Route path="/mesa" element={<Table />} />
           <Route path="/jugador/:id" element={<PlayerPanel />} />

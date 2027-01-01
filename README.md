@@ -78,6 +78,11 @@ e2e/            pruebas de Playwright
 - **Tamaño de la vida (cambio pedido):** Normal, Grande o Máxima, desde el Menú. Con las dos últimas el número llena el hueco libre de cada cuadro (unidades de contenedor) según cuántas cifras tenga. En Normal se achica solo si no cabe (3 cifras con 6 jugadores en un teléfono chico).
 - **Varios dados y sacudir (cambio pedido):** de 1 a 6 a la vez, con la suma. Sacudir lanza el último dado, solo con el Menú abierto, y viene apagado.
 - **Partidas guardadas (cambio pedido):** solo en el dispositivo, las últimas 200. Se guardan al elegir ganador en "Terminar partida", al quedar uno en pie o al empezar otra.
+- **Torneos, etapa 1 (cambio pedido):** `/torneos`, en un solo dispositivo y sin servidor; el organizador anota los resultados. Lógica en `src/logic/tournament.ts`, guardado aparte (`pulso-torneos`).
+  - Mesas: `ceil(n / 4)`, lo más parejas posible (9 → 3-3-3, 10 → 4-3-3, 5 → 3-2). Primera ronda al azar; después por puntaje. Antes de empezar cada ronda se puede mover, intercambiar o retirar jugadores.
+  - Reglas editables: rondas, puntos por puesto, empates en la mesa, igualdad en la tabla y tiempo. El tiempo es solo informativo hasta la etapa 2 (mesas conectadas).
+  - Al empezar queda cerrada la lista. Los retirados conservan sus puntos. Los resultados se pueden corregir, también los de rondas anteriores.
+  - Cada torneo tiene un código de 8 caracteres. Exporta `.csv` con el separador que espera Excel según el idioma del equipo; en la app, con "Compartir".
 - **Datos guardados, versión 2:** `migrate` en `store.ts` completa las partidas de la versión 1 y cambia "Jugador N" por el color.
 - **Panel:** el daño de comandante va primero; después contadores, maná y tokens.
 - **Encabezado fijo:** el botón "‹ Mesa" se queda arriba al bajar por el panel, el menú y Nueva partida.

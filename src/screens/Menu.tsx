@@ -301,6 +301,10 @@ export function Menu() {
           <span>Partidas guardadas</span>
           <ChevronRight />
         </button>
+        <button className={s.rowBtn} onClick={() => nav('/torneos')}>
+          <span>Torneos</span>
+          <ChevronRight />
+        </button>
         <button className={s.rowBtn} onClick={() => nav('/nueva')}>
           <span>Nueva partida</span>
           <ChevronRight />

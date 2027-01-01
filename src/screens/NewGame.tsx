@@ -92,6 +92,10 @@ export function NewGame() {
         <span>Partidas guardadas</span>
         <ChevronRight />
       </button>
+      <button className={s.records} onClick={() => nav('/torneos')}>
+        <span>Torneos</span>
+        <ChevronRight />
+      </button>
 
       <div className={s.spacer} />
       <div className={s.startBar}>
