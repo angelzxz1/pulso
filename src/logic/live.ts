@@ -1,4 +1,5 @@
 import { randomInt } from './dice';
+import type { Game } from './types';
 import { ID_CHARS, MAX_TABLE, currentRound, setResult, showId, type Round, type Tournament, type TournamentRules, type TournamentTable } from './tournament';
 
 /** Torneos conectados: lo que comparten la app y el servidor (`server/`). */
@@ -13,6 +14,8 @@ export interface LiveView {
   phones: Record<string, string>;
 }
 
+export type Saves = Record<string, 'mine' | 'other'>;
+
 export type ClientMsg =
   | { type: 'org'; key: string }
   | { type: 'join'; key: string; token: string }
@@ -23,12 +26,16 @@ export type ClientMsg =
   | { type: 'claim'; playerId: string }
   | { type: 'release' }
   | { type: 'phone'; tableId: string; on: boolean }
+  /** Respaldo de la partida de la mesa, en pausa. */
+  | { type: 'save'; tableId: string; game: Game }
+  | { type: 'load'; tableId: string }
   | { type: 'result'; tableId: string; places: Record<string, number> };
 
 export type LiveError = 'notfound' | 'key' | 'invalid' | 'taken';
 
 export type ServerMsg =
-  | (LiveView & { type: 'state'; you: string | null; joinKey?: string; /** Respuesta a un `put` aceptado. */ ack?: boolean })
+  | (LiveView & { type: 'state'; you: string | null; joinKey?: string; /** Mesas con respaldo: hecho por este teléfono o por otro. */ saves: Saves; /** Respuesta a un `put` aceptado. */ ack?: boolean })
+  | { type: 'game'; tableId: string; game: Game }
   | { type: 'error'; code: LiveError };
 
 /* ---------- Códigos ---------- */
@@ -104,6 +111,31 @@ export function isTournament(v: unknown): v is Tournament {
   });
 }
 
+/** Una partida de la mesa con esos jugadores, con todo lo que la app necesita para abrirla. */
+export function savedGameOk(v: unknown, tableId: string, ids: string[]): v is Game {
+  const finite = (x: unknown): x is number => typeof x === 'number' && Number.isFinite(x);
+  const who = (x: unknown) => x === null || (typeof x === 'string' && ids.includes(x));
+  const numbers = (x: unknown, keys: string[]) => isObj(x) && keysOk(x, keys) && Object.values(x).every(finite);
+  if (!isObj(v) || !text(v.id, 60) || !isObj(v.settings) || !isObj(v.tournament) || !list(v.players, MAX_TABLE) || v.players.length !== ids.length) return false;
+  const { settings, tournament: t } = v;
+  if (settings.clockMode !== 'bank' || settings.playerCount !== ids.length || ![settings.startingLife, settings.bankMinutes, settings.perTurnMinutes].every(finite)) return false;
+  if (!text(t.id, 20) || t.tableId !== tableId || !finite(t.round) || !finite(t.table) || !oneOf(t.timeout, ['turn', 'now', 'warn'])) return false;
+  if (!list(t.outs, ids.length) || !t.outs.every((x) => typeof x === 'string' && ids.includes(x))) return false;
+  if (v.runningPlayerId !== null || v.runningSince !== null || ![v.elapsedMs, v.startedAt, v.turn, v.round].every(finite) || typeof v.endDismissed !== 'boolean') return false;
+  if (![v.lastRunningPlayerId, v.monarch, v.initiative, v.starterId, v.firstPlayerId, v.turnPlayerId].every(who)) return false;
+  const seen = new Set<unknown>();
+  return v.players.every((p) => {
+    if (!isObj(p) || typeof p.id !== 'string' || !ids.includes(p.id) || seen.has(p.id) || seen.has(p.seat)) return false;
+    seen.add(p.id).add(p.seat);
+    return int(p.seat, 0, ids.length - 1) && text(p.name, 60) && typeof p.color === 'string' && /^#[0-9A-F]{6}$/i.test(p.color)
+      && [p.life, p.poison, p.energy, p.experience, p.commanderTax, p.clockMs, p.usedMs].every(finite)
+      && numbers(p.mana, ['W', 'U', 'B', 'R', 'G', 'C']) && numbers(p.commanderDamage, ids.filter((id) => id !== p.id))
+      && typeof p.linkCommanderDamageToLife === 'boolean' && (p.outOverride === undefined || oneOf(p.outOverride, ['in', 'out']))
+      && list(p.tokens, 200) && p.tokens.every((x) => isObj(x) && text(x.id, 60) && typeof x.name === 'string' && typeof x.description === 'string' && finite(x.count))
+      && list(p.log, 300) && p.log.every((x) => isObj(x) && [x.from, x.to, x.at, x.elapsedMs, x.round].every(finite) && (x.by === undefined || who(x.by)));
+  });
+}
+
 /* ---------- Juntar cambios ---------- */
 
 /** Igualdad por contenido, sin importar el orden de las claves. */
@@ -166,6 +198,13 @@ export function openTable(t: Tournament, tableId: string): TournamentTable | nul
   const r = currentRound(t);
   if (!r || r.startedAt == null || t.endedAt) return null;
   return r.tables.find((x) => x.id === tableId && !x.places) ?? null;
+}
+
+/** ¿Lleva ese teléfono la partida de la mesa? Devuelve la mesa. */
+export function heldTable(room: Room, from: Sender, tableId: string): TournamentTable | null {
+  if (from.org) return null;
+  const me = seatOf(room, from.token);
+  return me && Object.hasOwn(room.phones, tableId) && room.phones[tableId] === me ? openTable(room.doc, tableId) : null;
 }
 
 const without = <T,>(o: Record<string, T>, drop: (key: string, v: T) => boolean) => Object.fromEntries(Object.entries(o).filter(([k, v]) => !drop(k, v)));

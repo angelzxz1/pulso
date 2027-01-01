@@ -7,9 +7,11 @@ import { NewGame } from '../screens/NewGame';
 import { PlayerPanel } from '../screens/PlayerPanel';
 import { Records } from '../screens/Records';
 import { Table } from '../screens/Table';
+import { TableLocked } from '../screens/TableLocked';
 import { TournamentScreen } from '../screens/Tournament';
 import { Tournaments } from '../screens/Tournaments';
 import { ClockAlerts } from '../components/ClockAlerts';
+import { tableLock } from '../logic/tournamentGame';
 import { useKeepAwake } from '../state/hooks';
 import { runBackHandler } from '../state/back';
 import { liveEnabled, openLive, useLive } from '../state/live';
@@ -21,8 +23,16 @@ import { useTournaments } from '../state/tournaments';
 function GameLayout() {
   useKeepAwake();
   const hasGame = useApp((s) => !!s.game);
-  const sent = useTournaments((s) => Object.keys(s.joined).find((id) => s.joined[id].pending));
-  if (!hasGame) return <Navigate to={sent ? `/entrar/${sent}` : '/nueva'} replace />;
+  const table = useApp((s) => s.game?.tournament);
+  const lock = useTournaments((s) => {
+    const j = table && s.joined[table.id];
+    return j ? tableLock(j.view, j.you, table.tableId) : null;
+  });
+  // Al cerrarse la partida de una mesa de torneo se vuelve al torneo.
+  const last = useRef(table?.id);
+  if (hasGame) last.current = table?.id;
+  if (!hasGame) return <Navigate to={last.current ? `/entrar/${last.current}` : '/nueva'} replace />;
+  if (table && lock) return <TableLocked lock={lock} table={table} />;
   return (
     <>
       <ClockAlerts />

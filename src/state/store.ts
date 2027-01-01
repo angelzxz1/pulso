@@ -1,5 +1,6 @@
 import { create } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';
+import { pauseGame } from '../logic/clock';
 import { createGame, upgradeGame, type SeatConfig } from '../logic/game';
 import { changeMarker, changePlayer, changeRound, finishGame, undoLast, type UndoEntry } from '../logic/history';
 import { applyRoll, INITIAL_DICE } from '../logic/dice';
@@ -52,6 +53,7 @@ interface AppState extends Persisted {
   startGame: () => void;
   /** Abre una partida ya armada (la de una mesa de torneo). */
   openGame: (game: Game) => void;
+  pause: () => void;
   /** El jugador se quedó sin tiempo y las reglas dicen que pierde al instante. */
   timeOut: (playerId: string) => void;
   endGame: () => void;
@@ -109,6 +111,10 @@ export const useApp = create<AppState>()(
       setShake: (shake) => set({ shake }),
       startGame: () => set({ game: createGame(get().settings, get().seats, Date.now()), undo: [] }),
       openGame: (game) => set({ game, undo: [] }),
+      pause: () => {
+        const g = get().game;
+        if (g?.runningPlayerId) set({ game: pauseGame(g, Date.now()) });
+      },
       timeOut: (playerId) => {
         const { game, undo } = get();
         if (game) set(tracked(loseOnTime(game, undo, playerId, Date.now())));

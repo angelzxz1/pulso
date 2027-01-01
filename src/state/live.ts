@@ -1,7 +1,11 @@
 import { create } from 'zustand';
-import { mergeTournament, openTable, same, type ClientMsg, type LiveError, type LiveView, type ServerMsg } from '../logic/live';
+import { pauseGame } from '../logic/clock';
+import { mergeTournament, openTable, same, savedGameOk, type ClientMsg, type LiveError, type LiveView, type ServerMsg } from '../logic/live';
 import type { Tournament } from '../logic/tournament';
+import { tableLock } from '../logic/tournamentGame';
+import type { Game } from '../logic/types';
 import { isNative } from './platform';
+import { useApp } from './store';
 import { useTournaments } from './tournaments';
 
 /** Dirección del servidor de torneos. Sin ella, la app no ofrece conectar mesas. */
@@ -12,6 +16,10 @@ const PING_MS = 30_000;
 /** Sin ninguna señal del servidor en este tiempo, se vuelve a conectar. */
 const SILENCE_MS = 70_000;
 const RETRY_MS = [1000, 2000, 4000, 8000, 15_000, 30_000];
+
+/** La partida se respalda al cambiar de turno y, si no, como mucho cada 30 s. */
+const SAVE_MS = 30_000;
+const SAVE_TURN_MS = 2000;
 
 /** Enlace del QR: abre la web aunque no se tenga la app. */
 export const joinUrl = (id: string, key: string) => `${isNative ? 'https://pulsotracker.com' : location.origin}/entrar/${id}#${key}`;
@@ -56,6 +64,34 @@ export function openLive(id: string, role: LiveRole): () => void {
     ws?.close();
   };
 
+  /* Respaldo de la partida que lleva este teléfono. */
+  let saved: Game | null = null;
+  let savedAt = 0;
+  let saveTimer: number | undefined;
+  const tableGame = () => {
+    const { game } = useApp.getState();
+    const j = store.getState().joined[id];
+    return role === 'player' && game?.tournament?.id === id && j?.view && !tableLock(j.view, j.you, game.tournament.tableId) ? game : null;
+  };
+  const save = () => {
+    const game = tableGame();
+    if (!game || (game === saved && !game.runningPlayerId)) return;
+    if (!send({ type: 'save', tableId: game.tournament!.tableId, game: pauseGame(game, Date.now()) })) return;
+    saved = game;
+    savedAt = Date.now();
+    planSave();
+  };
+  const planSave = () => {
+    clearTimeout(saveTimer);
+    const game = tableGame();
+    if (!game || (game === saved && !game.runningPlayerId)) return;
+    const turn = game.runningPlayerId !== saved?.runningPlayerId || game.id !== saved?.id;
+    saveTimer = window.setTimeout(save, Math.max(0, savedAt + (turn ? SAVE_TURN_MS : SAVE_MS) - Date.now()));
+  };
+  const unsubGame = useApp.subscribe((a, b) => {
+    if (a.game !== b.game) planSave();
+  });
+
   /** Envía los cambios del organizador que el servidor no tiene. */
   const push = () => {
     const { view, status } = useLive.getState();
@@ -92,8 +128,9 @@ export function openLive(id: string, role: LiveRole): () => void {
         pending = null;
       } else send({ type: 'result', ...pending });
     }
-    const { version, doc, seats, phones, you } = m;
-    store.getState().patchJoined(id, { view: { version, doc, seats, phones }, you, pending, lost });
+    const { version, doc, seats, phones, saves, you } = m;
+    store.getState().patchJoined(id, { view: { version, doc, seats, phones, saves }, you, pending, lost });
+    planSave();
   };
 
   const connect = async () => {
@@ -124,6 +161,7 @@ export function openLive(id: string, role: LiveRole): () => void {
     const sock = new WebSocket(wsUrl(id));
     ws = sock;
     sent = null;
+    saved = null;
     heard = Date.now();
     sock.onopen = () => sock.send(JSON.stringify(
       role === 'org' ? { type: 'org', key: link.orgKey } : { type: 'join', key: joined[id].key, token: joined[id].token },
@@ -136,6 +174,12 @@ export function openLive(id: string, role: LiveRole): () => void {
       if (m.type === 'error') {
         // "taken": otro teléfono se adelantó; el estado que llega después ya lo muestra.
         if (m.code !== 'taken') stop(m.code);
+        return;
+      }
+      if (m.type === 'game') {
+        const doc = store.getState().joined[id]?.view?.doc;
+        const table = doc && openTable(doc, m.tableId);
+        if (table && savedGameOk(m.game, m.tableId, table.playerIds)) useApp.getState().openGame(m.game);
         return;
       }
       tries = 0;
@@ -176,6 +220,8 @@ export function openLive(id: string, role: LiveRole): () => void {
 
   /** Al volver a la app o a tener señal no se espera al siguiente intento. */
   const wake = () => {
+    // Al salir de la app, lo último queda guardado.
+    if (document.visibilityState !== 'visible') save();
     if (closed || document.visibilityState !== 'visible') return;
     if (!ws && retry) {
       tries = 0;
@@ -196,6 +242,8 @@ export function openLive(id: string, role: LiveRole): () => void {
     window.removeEventListener('online', wake);
     document.removeEventListener('visibilitychange', wake);
     unsub();
+    unsubGame();
+    clearTimeout(saveTimer);
     drop();
     useLive.setState({ id: null, status: 'off', error: null, view: null, send: () => false });
   };
@@ -212,7 +260,7 @@ export function recoverTournament(id: string, orgKey: string): Promise<void> {
       if (m.type === 'state') {
         useTournaments.getState().recover(id, orgKey, m.doc, m.joinKey ?? '');
         resolve();
-      } else reject(new Error(m.code));
+      } else reject(new Error(m.type === 'error' ? m.code : 'invalid'));
       sock.close();
     };
     sock.onclose = () => {

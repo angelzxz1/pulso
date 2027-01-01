@@ -11,6 +11,8 @@ import { DICE, MAX_DICE, ROLL_STEPS_MS, rollDetail, rollFaces, rollLabel } from 
 import type { DiceStage } from '../dice3d/scene';
 import { notStarted } from '../logic/turns';
 import type { DieKind } from '../logic/types';
+import { pauseGame } from '../logic/clock';
+import { useLive } from '../state/live';
 import { useIsTablet, useReducedMotion } from '../state/hooks';
 import { askMotion, canShake, useShake } from '../state/shake';
 import { useApp } from '../state/store';
@@ -30,6 +32,16 @@ export function Menu() {
   const shake = useApp((st) => st.shake);
   const setShake = useApp((st) => st.setShake);
   const [finishing, setFinishing] = useState(false);
+  const pause = useApp((st) => st.pause);
+  const send = useLive((st) => st.send);
+  const online = useLive((st) => st.status === 'on');
+  const handOver = () => {
+    const tableId = game?.tournament?.tableId;
+    // Solo se suelta la mesa si el respaldo salió.
+    if (!game || !tableId || !send({ type: 'save', tableId, game: pauseGame(game, Date.now()) })) return;
+    pause();
+    send({ type: 'phone', tableId, on: false });
+  };
   const [noMotion, setNoMotion] = useState(false);
   const layout = useApp((st) => st.layout);
   const setLayout = useApp((st) => st.setLayout);
@@ -293,6 +305,17 @@ export function Menu() {
 
       <section className={s.section} aria-labelledby="h-game">
         <h2 id="h-game" className="section-label">Partida</h2>
+        {game?.tournament && (
+          <>
+            <p className={s.help}>
+              Mesa {game.tournament.table}, ronda {game.tournament.round} del torneo. {online ? 'La partida se respalda sola.' : 'Sin conexión: el respaldo se hará al volver.'}
+            </p>
+            <button className={s.rowBtn} disabled={!online} onClick={handOver}>
+              <span>Pasar a otro teléfono</span>
+              <ChevronRight />
+            </button>
+          </>
+        )}
         <button className={s.rowBtn} onClick={() => setFinishing(true)}>
           <span>Terminar partida</span>
           <ChevronRight />

@@ -27,6 +27,11 @@ export function settle(game: Game, now: number): Game {
   };
 }
 
+/** Detiene el reloj que corre, si hay alguno. */
+export function pauseGame(game: Game, now: number): Game {
+  return game.runningPlayerId ? { ...settle(game, now), runningPlayerId: null, runningSince: null } : game;
+}
+
 /** §6.1: tocar la zona de reloj de un jugador. */
 export function tapClock(game: Game, playerId: string, now: number): Game {
   if (game.settings.clockMode === 'none') return game;

@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import type { Game } from '../logic/types';
 import { useApp } from '../state/store';
 import { suggestPlaces } from '../logic/tournamentGame';
@@ -24,10 +25,11 @@ export function FinishSheet(props: Props) {
   return props.game.tournament ? <FinishTable {...props} table={props.game.tournament} /> : <FinishGame {...props} />;
 }
 
-/** Al enviar, `GameLayout` vuelve a la pantalla del torneo. */
+/** Al enviar se vuelve a la pantalla del torneo. */
 function FinishTable({ game, table, title, closeLabel, onClose, discard }: Props & { table: NonNullable<Game['tournament']> }) {
   const saveGame = useApp((st) => st.saveGame);
   const patch = useTournaments((st) => st.patchJoined);
+  const nav = useNavigate();
   return (
     <ResultSheet
       title={title}
@@ -42,6 +44,7 @@ function FinishTable({ game, table, title, closeLabel, onClose, discard }: Props
         const first = game.players.filter((p) => places[p.id] === 1);
         patch(table.id, { pending: { tableId: table.tableId, places } });
         saveGame(first.length === 1 ? first[0].id : null);
+        nav(`/entrar/${table.id}`, { replace: true });
       }}
     />
   );

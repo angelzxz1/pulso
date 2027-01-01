@@ -171,29 +171,43 @@ function TableActions({ t, joined, me, n, tableId, online }: { t: Tournament; jo
   const [sheet, setSheet] = useState<'result' | 'replace' | null>(null);
   const holder = joined.view!.phones[tableId];
   const table = currentRound(t)!.tables[n - 1];
-  const open = game?.tournament?.tableId === tableId;
+  const local = game?.tournament?.tableId === tableId;
+  const save = joined.view!.saves[tableId];
+  /** La partida sigue desde el respaldo: aquí no está, o la de aquí es vieja. */
+  const resume = save === 'other' || (!!save && !local);
+  const open = local && !resume;
+  const [loading, setLoading] = useState(false);
+  useEffect(() => {
+    if (loading && open) nav('/mesa');
+  }, [loading, open, nav]);
 
   if (joined.pending) return <p className={s.help} role="status">Resultado guardado. Se enviará cuando haya conexión; no cierres Pulso.</p>;
   if (holder && holder !== me) {
-    return <p className={s.help}>La partida va en el teléfono de {name(holder)}. Si tiene que irse, pide al organizador que libere la mesa.</p>;
+    return <p className={s.help}>La partida va en el teléfono de {name(holder)}. Si tiene que irse, en su Menú puede pasarla a otro teléfono. Si se apagó, pide al organizador que libere la mesa.</p>;
   }
   if (!holder) {
     return (
       <>
-        <p className={s.help}>Un solo teléfono lleva la partida de la mesa.</p>
+        <p className={s.help}>{save ? 'La partida está guardada y en pausa. Cualquiera de la mesa puede seguirla en su teléfono.' : 'Un solo teléfono lleva la partida de la mesa.'}</p>
         <button className={c.primary} disabled={!online} onClick={() => send({ type: 'phone', tableId, on: true })}>Usar este teléfono en la mesa</button>
       </>
     );
   }
   const start = () => {
+    if (resume) {
+      setSheet(null);
+      setLoading(true);
+      send({ type: 'load', tableId });
+      return;
+    }
     openGame(createTournamentGame(t, table, Date.now()));
     nav('/mesa');
   };
   return (
     <>
       <p className={s.help}>Este teléfono lleva la partida.</p>
-      <button className={c.primary} onClick={() => (open ? nav('/mesa') : game ? setSheet('replace') : start())}>
-        {open ? 'Volver a la partida' : 'Abrir la partida'}
+      <button className={c.primary} disabled={resume && !online} onClick={() => (open ? nav('/mesa') : game && !local ? setSheet('replace') : start())}>
+        {open ? 'Volver a la partida' : resume ? 'Seguir la partida guardada' : 'Abrir la partida'}
       </button>
       {!open && (
         <div className={c.row}>

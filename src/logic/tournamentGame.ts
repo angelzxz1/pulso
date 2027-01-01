@@ -1,6 +1,7 @@
 import { settle, tapClock } from './clock';
 import { isOut, setOut } from './counters';
 import { createGame } from './game';
+import { openTable, type LiveView, type Saves } from './live';
 import { changePlayer, type UndoEntry } from './history';
 import { minutesFor, type Tournament, type TournamentTable } from './tournament';
 import { PLAYER_COLORS, type Game, type GameSettings } from './types';
@@ -25,6 +26,23 @@ export function createTournamentGame(t: Tournament, table: TournamentTable, now:
       timeout: t.rules.timeout, outs: [],
     },
   };
+}
+
+/**
+ * Por qué no se puede seguir la partida en este teléfono:
+ * la mesa quedó libre, la lleva otro, ya no está en juego, el teléfono ya no tiene jugador,
+ * o la lleva este pero otro jugó mientras tanto.
+ */
+export type TableLock = 'free' | 'moved' | 'done' | 'seat' | 'stale';
+
+export function tableLock(view: (LiveView & { saves?: Saves }) | null, you: string | null, tableId: string): TableLock | null {
+  if (!view) return null;
+  if (!openTable(view.doc, tableId)) return 'done';
+  if (!you) return 'seat';
+  const holder = view.phones[tableId];
+  if (!holder) return 'free';
+  if (holder !== you) return 'moved';
+  return view.saves?.[tableId] === 'other' ? 'stale' : null;
 }
 
 /** Lleva el orden en que cayeron los jugadores. Quien vuelve a la partida sale de la lista. */

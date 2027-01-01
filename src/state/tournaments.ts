@@ -1,6 +1,6 @@
 import { create } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';
-import { JOIN_LENGTH, ORG_LENGTH, randomKey, type LiveView } from '../logic/live';
+import { JOIN_LENGTH, ORG_LENGTH, randomKey, type LiveView, type Saves } from '../logic/live';
 import { DEFAULT_RULES, createTournament, type Tournament } from '../logic/tournament';
 import { appStorage } from './storage';
 
@@ -17,7 +17,7 @@ export interface Joined {
   key: string;
   /** Identifica a este teléfono; no se muestra ni se comparte. */
   token: string;
-  view: LiveView | null;
+  view: (LiveView & { saves: Saves }) | null;
   /** Jugador de este teléfono. */
   you: string | null;
   /** Resultado por enviar: espera a que haya conexión. */

@@ -1,5 +1,5 @@
 import { DurableObject } from 'cloudflare:workers';
-import { applyMessage, isTournament, seatOf, type ClientMsg, type LiveError, type Room, type Sender } from '../../src/logic/live';
+import { applyMessage, heldTable, isTournament, openTable, savedGameOk, seatOf, type ClientMsg, type LiveError, type Room, type Sender } from '../../src/logic/live';
 import type { Tournament } from '../../src/logic/tournament';
 
 interface Env {
@@ -53,8 +53,14 @@ export default {
 /** Lo que se recuerda de cada conexión mientras la sala duerme. */
 type Who = { from: Sender | null; at: number };
 
+/** Respaldo de la partida de una mesa: la clave del teléfono que lo hizo y la partida en texto. */
+type Save = { token: string; game: string };
+const SAVE = 'game:';
+const MAX_GAME = 300_000;
+
 export class TournamentRoom extends DurableObject<Env> {
   private room: Room | null = null;
+  private saves = new Map<string, Save>();
 
   constructor(ctx: DurableObjectState, env: Env) {
     super(ctx, env);
@@ -62,6 +68,8 @@ export class TournamentRoom extends DurableObject<Env> {
     ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair('ping', 'pong'));
     void ctx.blockConcurrencyWhile(async () => {
       this.room = (await ctx.storage.get<Room>('room')) ?? null;
+      if (!this.room) return;
+      for (const [key, save] of await ctx.storage.list<Save>({ prefix: SAVE })) this.saves.set(key.slice(SAVE.length), save);
     });
   }
 
@@ -107,6 +115,7 @@ export class TournamentRoom extends DurableObject<Env> {
     const { room } = this;
     if (!room) return this.fail(ws, 'notfound');
     if (msg.type === 'refresh') return this.send([ws]);
+    if (msg.type === 'save' || msg.type === 'load') return this.backup(ws, room, who.from, msg);
     const next = applyMessage(room, who.from, msg);
     if ('error' in next) {
       ws.send(JSON.stringify({ type: 'error', code: next.error }));
@@ -130,6 +139,36 @@ export class TournamentRoom extends DurableObject<Env> {
   private save(room: Room): void {
     this.room = room;
     void this.ctx.storage.put('room', room);
+    // El respaldo de una mesa terminada ya no sirve.
+    for (const id of this.saves.keys()) {
+      if (openTable(room.doc, id)) continue;
+      this.saves.delete(id);
+      void this.ctx.storage.delete(SAVE + id);
+    }
+  }
+
+  /** Solo el teléfono que lleva la mesa guarda o trae su partida. */
+  private backup(ws: WebSocket, room: Room, from: Sender, msg: Extract<ClientMsg, { type: 'save' | 'load' }>): void {
+    const table = heldTable(room, from, msg.tableId);
+    if (!table || from.org) return this.send([ws]);
+    const before = this.saves.get(table.id);
+    if (msg.type === 'save') {
+      // Lo de un teléfono que volvió con una partida vieja no pisa lo que jugó otro: primero tiene que traerla.
+      if (before && before.token !== from.token) return this.send([ws]);
+      const game = JSON.stringify(msg.game) ?? '';
+      if (game.length > MAX_GAME || !savedGameOk(msg.game, table.id, table.playerIds)) return;
+      this.keep(table.id, { token: from.token, game });
+      return;
+    }
+    if (!before) return this.send([ws]);
+    ws.send(`{"type":"game","tableId":${JSON.stringify(table.id)},"game":${before.game}}`);
+    this.keep(table.id, { ...before, token: from.token });
+    this.send([ws]);
+  }
+
+  private keep(tableId: string, save: Save): void {
+    this.saves.set(tableId, save);
+    void this.ctx.storage.put(SAVE + tableId, save);
   }
 
   /** Un teléfono entró o salió: solo le importa al organizador. */
@@ -153,7 +192,8 @@ export class TournamentRoom extends DurableObject<Env> {
     for (const ws of to) {
       const { from } = ws.deserializeAttachment() as Who;
       if (!from) continue;
-      const own = from.org ? { you: null, joinKey: room.joinKey } : { you: seatOf(room, from.token) };
+      const saves = from.org ? {} : Object.fromEntries([...this.saves].map(([id, x]) => [id, x.token === from.token ? 'mine' : 'other']));
+      const own = from.org ? { you: null, saves, joinKey: room.joinKey } : { you: seatOf(room, from.token), saves };
       try {
         ws.send(`${shared},${JSON.stringify(own).slice(1)}`);
       } catch {

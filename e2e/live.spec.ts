@@ -191,3 +191,93 @@ test('el organizador también juega y lo que cambia sin conexión llega después
   await startRound(page);
   await expect(beto.getByText('15 min cada uno')).toBeVisible();
 });
+
+const useThis = (p: Page) => p.getByRole('button', { name: 'Usar este teléfono en la mesa' }).click();
+const minus = (p: Page, who: string) => p.getByRole('button', { name: `Restar 1 de vida a ${who}` }).click();
+const lifeOf = (p: Page, who: string, n: number) => p.getByLabel(`Vida de ${who}: ${n}`, { exact: true });
+
+test('pasar la partida a otro teléfono y de vuelta, con vida y reloj', async ({ page, browser }) => {
+  const { link } = await organize(page, ['Ana', 'Beto', 'Caro']);
+  const ana = await phone(browser, link, 'Ana');
+  const beto = await phone(browser, link, 'Beto');
+  await startRound(page);
+  await useThis(ana);
+  await ana.getByRole('button', { name: 'Abrir la partida' }).click();
+  await minus(ana, 'Caro');
+  await ana.getByRole('button', { name: 'Menú' }).click();
+  await ana.getByRole('button', { name: 'Pasar a otro teléfono' }).click();
+  await expect(ana.getByRole('heading', { name: 'La mesa 1 espera otro teléfono' })).toBeVisible();
+  await expect(ana.getByRole('img', { name: /^Código QR/ })).toBeVisible();
+
+  await useThis(beto);
+  await expect(ana.getByRole('heading', { name: 'La partida sigue en el teléfono de Beto' })).toBeVisible();
+  await beto.getByRole('button', { name: 'Seguir la partida guardada' }).click();
+  await expect(lifeOf(beto, 'Caro', 39)).toBeVisible();
+  await minus(beto, 'Caro');
+  await beto.getByRole('button', { name: 'Menú' }).click();
+  await beto.getByRole('button', { name: 'Pasar a otro teléfono' }).click();
+
+  // La copia vieja de Ana no vale: al tomar la mesa se trae lo que jugó Beto.
+  await ana.getByRole('button', { name: 'Seguir en este teléfono' }).click();
+  await ana.goto('/mesa');
+  await expect(lifeOf(ana, 'Caro', 38)).toBeVisible();
+  // Solo un teléfono a la vez.
+  await expect(beto.getByRole('heading', { name: 'La partida sigue en el teléfono de Ana' })).toBeVisible();
+  await beto.getByRole('button', { name: 'Cerrar la partida en este teléfono' }).click();
+  await expect(beto).toHaveURL(/\/entrar\//);
+});
+
+test('el teléfono de la mesa se apaga: otro sigue desde el respaldo y el viejo no pisa nada', async ({ page, browser }) => {
+  const { link } = await organize(page, ['Ana', 'Beto', 'Caro']);
+  let down = false;
+  let cut = () => {};
+  const ana = await phone(browser, link, 'Ana', (p) => p.routeWebSocket(/:8787/, (ws) => {
+    if (down) return void ws.close();
+    ws.connectToServer();
+    cut = () => void ws.close();
+  }));
+  const beto = await phone(browser, link, 'Beto');
+  await startRound(page);
+  await useThis(ana);
+  await ana.getByRole('button', { name: 'Abrir la partida' }).click();
+  await minus(ana, 'Beto');
+  // Empieza el turno de Ana: a los 2 s queda respaldado.
+  const clock = (p: Page) => p.evaluate(() => JSON.parse(localStorage.getItem('pulso')!).state.game);
+  await ana.getByText('Ana', { exact: true }).click();
+  await expect.poll(async () => (await clock(ana)).runningPlayerId).not.toBeNull();
+  await ana.waitForTimeout(2600);
+
+  down = true;
+  cut();
+  await minus(ana, 'Beto');
+  await page.getByRole('button', { name: 'Liberar la mesa 1' }).click();
+  await useThis(beto);
+  await beto.getByRole('button', { name: 'Seguir la partida guardada' }).click();
+  await expect(lifeOf(beto, 'Beto', 39)).toBeVisible();
+  const g = await clock(beto);
+  expect(g.runningPlayerId).toBeNull();
+  const mine = g.players.find((p: { name: string }) => p.name === 'Ana').clockMs;
+  expect(mine).toBeLessThan(15 * 60_000);
+  expect(mine).toBeGreaterThan(15 * 60_000 - 15_000);
+
+  down = false;
+  await expect(ana.getByRole('heading', { name: 'La partida sigue en el teléfono de Beto' })).toBeVisible({ timeout: 15_000 });
+  await ana.getByRole('button', { name: 'Cerrar la partida en este teléfono' }).click();
+  await expect(ana.getByText('La partida va en el teléfono de Beto')).toBeVisible();
+});
+
+test('el organizador anota la mesa mientras se juega: la partida se cierra', async ({ page, browser }) => {
+  const { link } = await organize(page, ['Ana', 'Beto']);
+  const ana = await phone(browser, link, 'Ana');
+  await startRound(page);
+  await useThis(ana);
+  await ana.getByRole('button', { name: 'Abrir la partida' }).click();
+  await expect(ana).toHaveURL(/\/mesa$/);
+  await page.getByRole('button', { name: /Anotar el resultado/ }).click();
+  const rows = page.getByRole('dialog').getByRole('radiogroup');
+  for (let i = 0; i < 2; i++) await rows.nth(i).getByRole('radio', { name: String(i + 1), exact: true }).click();
+  await page.getByRole('button', { name: 'Guardar' }).click();
+  await expect(ana.getByRole('heading', { name: 'Esta mesa ya no está en juego' })).toBeVisible();
+  await ana.getByRole('button', { name: 'Ir al torneo' }).click();
+  await expect(ana.getByRole('heading', { name: 'Tabla general' })).toBeVisible();
+});
