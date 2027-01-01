@@ -1,11 +1,20 @@
 import { DurableObject } from 'cloudflare:workers';
-import { applyMessage, heldTable, isTournament, openTable, savedGameOk, seatOf, type ClientMsg, type LiveError, type Room, type Sender } from '../../src/logic/live';
+import { applyMessage, expire, heldTable, isTournament, openTable, savedGameOk, seatOf, type ClientMsg, type LiveError, type Room, type Sender } from '../../src/logic/live';
 import type { Tournament } from '../../src/logic/tournament';
 
 interface Env {
   ROOMS: DurableObjectNamespace<TournamentRoom>;
   CREATE_LIMIT: RateLimit;
+  LOOK_LIMIT: RateLimit;
+  /** Clave del administrador para borrar un torneo a pedido de alguien (`wrangler secret put ADMIN_KEY`). */
+  ADMIN_KEY?: string;
+  /** Solo para probar el borrado en local. */
+  RETENTION_MS?: string;
 }
+
+const DAY = 86_400_000;
+/** Tras este tiempo sin cambios se borran las partidas y los teléfonos conectados. */
+const RETENTION_MS = 90 * DAY;
 
 /** Tamaño máximo de un mensaje (un torneo de 500 personas y 20 rondas cabe de sobra). */
 const MAX_BYTES = 1_000_000;
@@ -13,7 +22,7 @@ const MAX_BYTES = 1_000_000;
 const ONLINE_MS = 75_000;
 
 // Sin cookies ni sesiones: cada conexión se identifica con su clave, así que cualquier origen puede llamar.
-const CORS = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Methods': 'POST', 'Access-Control-Allow-Headers': 'Content-Type' };
+const CORS = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Methods': 'GET, POST', 'Access-Control-Allow-Headers': 'Content-Type' };
 const reply = (status: number, body: object) => Response.json(body, { status, headers: CORS });
 
 async function sha256(text: string): Promise<string> {
@@ -32,8 +41,20 @@ export default {
       return room.fetch(req);
     }
     if (req.method === 'OPTIONS') return new Response(null, { headers: CORS });
+    const ip = req.headers.get('CF-Connecting-IP') ?? '';
+    if (req.method === 'GET') {
+      if (!(await env.LOOK_LIMIT.limit({ key: ip })).success) return reply(429, { error: 'busy' });
+      const found = await room.results();
+      return typeof found === 'string' ? reply(found === 'notfound' ? 404 : 403, { error: found }) : reply(200, found);
+    }
+    if (req.method === 'DELETE') {
+      if (!(await env.CREATE_LIMIT.limit({ key: ip })).success) return reply(429, { error: 'busy' });
+      const sent = req.headers.get('Authorization') ?? '';
+      if (!env.ADMIN_KEY || (await sha256(sent)) !== (await sha256(`Bearer ${env.ADMIN_KEY}`))) return reply(403, { error: 'key' });
+      return (await room.erase()) ? reply(200, { ok: true }) : reply(404, { error: 'notfound' });
+    }
     if (req.method !== 'POST') return reply(405, { error: 'invalid' });
-    const { success } = await env.CREATE_LIMIT.limit({ key: req.headers.get('CF-Connecting-IP') ?? '' });
+    const { success } = await env.CREATE_LIMIT.limit({ key: ip });
     if (!success) return reply(429, { error: 'busy' });
     const text = await req.text();
     if (text.length > MAX_BYTES) return reply(413, { error: 'invalid' });
@@ -76,8 +97,44 @@ export class TournamentRoom extends DurableObject<Env> {
   /** Repetir la creación con la misma clave no cambia nada: la respuesta anterior pudo perderse. */
   create(doc: Tournament, orgHash: string, joinKey: string): boolean {
     if (this.room) return this.room.orgHash === orgHash;
-    this.save({ version: 1, doc, orgHash, joinKey, seats: {}, phones: {} });
+    this.save({ version: 1, doc, orgHash, joinKey, seats: {}, phones: {}, hidden: false, touchedAt: 0 });
     return true;
+  }
+
+  /** Lo que ve cualquiera con el ID: el torneo terminado, si el organizador no lo ocultó. */
+  results(): Tournament | 'notfound' | 'hidden' | 'playing' {
+    if (!this.room) return 'notfound';
+    if (this.room.hidden) return 'hidden';
+    return this.room.doc.endedAt ? this.room.doc : 'playing';
+  }
+
+  /** Borra todo y desconecta a todos. */
+  async erase(): Promise<boolean> {
+    if (!this.room) return false;
+    this.room = null;
+    this.saves.clear();
+    await this.ctx.storage.deleteAlarm();
+    await this.ctx.storage.deleteAll();
+    for (const ws of this.ctx.getWebSockets()) this.fail(ws, 'notfound');
+    return true;
+  }
+
+  async alarm(): Promise<void> {
+    const { room } = this;
+    if (!room) return;
+    const due = room.touchedAt + this.retention;
+    if (Date.now() < due) return this.ctx.storage.setAlarm(due);
+    const kept = expire(room);
+    if (!kept) return void (await this.erase());
+    this.room = kept;
+    await this.ctx.storage.put('room', kept);
+    for (const id of this.saves.keys()) await this.ctx.storage.delete(SAVE + id);
+    this.saves.clear();
+    this.send(this.ctx.getWebSockets());
+  }
+
+  private get retention(): number {
+    return Number(this.env.RETENTION_MS) || RETENTION_MS;
   }
 
   fetch(): Response {
@@ -115,6 +172,13 @@ export class TournamentRoom extends DurableObject<Env> {
     const { room } = this;
     if (!room) return this.fail(ws, 'notfound');
     if (msg.type === 'refresh') return this.send([ws]);
+    if (msg.type === 'erase') {
+      if (!who.from.org) return;
+      // Primero se confirma: después ya no queda a quién.
+      ws.send(JSON.stringify({ type: 'erased' }));
+      await this.erase();
+      return;
+    }
     if (msg.type === 'save' || msg.type === 'load') return this.backup(ws, room, who.from, msg);
     const next = applyMessage(room, who.from, msg);
     if ('error' in next) {
@@ -136,9 +200,12 @@ export class TournamentRoom extends DurableObject<Env> {
     this.presence(ws);
   }
 
-  private save(room: Room): void {
+  private save(next: Room): void {
+    const room = { ...next, touchedAt: Date.now() };
     this.room = room;
     void this.ctx.storage.put('room', room);
+    // Una sola alarma: si al sonar hubo cambios recientes, se corre.
+    void this.ctx.storage.getAlarm().then((at) => (at === null && this.room ? this.ctx.storage.setAlarm(room.touchedAt + this.retention) : undefined));
     // El respaldo de una mesa terminada ya no sirve.
     for (const id of this.saves.keys()) {
       if (openTable(room.doc, id)) continue;
@@ -193,7 +260,7 @@ export class TournamentRoom extends DurableObject<Env> {
       const { from } = ws.deserializeAttachment() as Who;
       if (!from) continue;
       const saves = from.org ? {} : Object.fromEntries([...this.saves].map(([id, x]) => [id, x.token === from.token ? 'mine' : 'other']));
-      const own = from.org ? { you: null, saves, joinKey: room.joinKey } : { you: seatOf(room, from.token), saves };
+      const own = from.org ? { you: null, saves, joinKey: room.joinKey, hidden: room.hidden } : { you: seatOf(room, from.token), saves };
       try {
         ws.send(`${shared},${JSON.stringify(own).slice(1)}`);
       } catch {
@@ -203,7 +270,11 @@ export class TournamentRoom extends DurableObject<Env> {
   }
 
   private fail(ws: WebSocket, code: LiveError): void {
-    ws.send(JSON.stringify({ type: 'error', code }));
-    ws.close(4000, code);
+    try {
+      ws.send(JSON.stringify({ type: 'error', code }));
+      ws.close(4000, code);
+    } catch {
+      /* ya estaba cerrada */
+    }
   }
 }

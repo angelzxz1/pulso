@@ -42,6 +42,8 @@ interface TournamentState extends Persisted {
   connect: (id: string) => void;
   /** Recupera un torneo con el código privado del organizador. */
   recover: (id: string, orgKey: string, doc: Tournament, joinKey: string) => void;
+  /** Deja de estar conectado: sigue solo en este teléfono. */
+  unlink: (id: string) => void;
   setBase: (id: string, base: Tournament) => void;
   join: (id: string, key: string) => void;
   patchJoined: (id: string, patch: Partial<Joined>) => void;
@@ -73,6 +75,7 @@ export const useTournaments = create<TournamentState>()(
         tournaments: [doc, ...get().tournaments.filter((t) => t.id !== id)],
         links: { ...get().links, [id]: { orgKey, joinKey, base: doc } },
       }),
+      unlink: (id) => set({ links: omit(get().links, id) }),
       setBase: (id, base) => {
         const link = get().links[id];
         if (link) set({ links: { ...get().links, [id]: { ...link, base } } });

@@ -21,6 +21,10 @@ export type ClientMsg =
   | { type: 'join'; key: string; token: string }
   | { type: 'refresh' }
   | { type: 'put'; base: number; doc: Tournament }
+  /** Mostrar u ocultar los resultados a quien busque el ID. */
+  | { type: 'hide'; on: boolean }
+  /** Borra el torneo del servidor. */
+  | { type: 'erase' }
   | { type: 'freePlayer'; playerId: string }
   | { type: 'freeTable'; tableId: string }
   | { type: 'claim'; playerId: string }
@@ -34,8 +38,9 @@ export type ClientMsg =
 export type LiveError = 'notfound' | 'key' | 'invalid' | 'taken';
 
 export type ServerMsg =
-  | (LiveView & { type: 'state'; you: string | null; joinKey?: string; /** Mesas con respaldo: hecho por este teléfono o por otro. */ saves: Saves; /** Respuesta a un `put` aceptado. */ ack?: boolean })
+  | (LiveView & { type: 'state'; you: string | null; joinKey?: string; /** Solo al organizador. */ hidden?: boolean; /** Mesas con respaldo: hecho por este teléfono o por otro. */ saves: Saves; /** Respuesta a un `put` aceptado. */ ack?: boolean })
   | { type: 'game'; tableId: string; game: Game }
+  | { type: 'erased' }
   | { type: 'error'; code: LiveError };
 
 /* ---------- Códigos ---------- */
@@ -43,6 +48,8 @@ export type ServerMsg =
 export const JOIN_LENGTH = 6;
 export const ORG_LENGTH = 16;
 const ID_LENGTH = 8;
+
+export const isId = (v: string) => v.length === ID_LENGTH && [...v].every((ch) => ID_CHARS.includes(ch));
 
 export const randomKey = (length: number) => Array.from({ length }, () => ID_CHARS[randomInt(ID_CHARS.length) - 1]).join('');
 
@@ -88,7 +95,7 @@ function rulesOk(r: unknown): r is TournamentRules {
 /** Acepta el torneo tal cual o lo rechaza; nunca lo modifica. */
 export function isTournament(v: unknown): v is Tournament {
   if (!isObj(v) || !keysOk(v, ['id', 'name', 'createdAt', 'startedAt', 'endedAt', 'rules', 'players', 'rounds'])) return false;
-  if (typeof v.id !== 'string' || v.id.length !== ID_LENGTH || [...v.id].some((ch) => !ID_CHARS.includes(ch))) return false;
+  if (typeof v.id !== 'string' || !isId(v.id)) return false;
   if (!text(v.name, 60) || !int(v.createdAt, 0, 1e14) || !time(v.startedAt) || !time(v.endedAt) || !rulesOk(v.rules)) return false;
   if (!list(v.players, 500) || !list(v.rounds, 50)) return false;
   const ids = new Set<string>();
@@ -186,6 +193,15 @@ export interface Room {
   /** Jugador → SHA-256 de la clave de su teléfono. */
   seats: Record<string, string>;
   phones: Record<string, string>;
+  /** El organizador ocultó los resultados. */
+  hidden: boolean;
+  /** Último cambio: de ahí se cuentan los 90 días. */
+  touchedAt: number;
+}
+
+/** Lo que queda a los 90 días: los resultados, sin teléfonos. Sin ningún resultado no queda nada. */
+export function expire(room: Room): Room | null {
+  return room.doc.rounds.some((r) => r.tables.some((x) => x.places)) ? { ...room, seats: {}, phones: {} } : null;
 }
 
 /** Quién manda el mensaje: el organizador o el teléfono con esa clave. */
@@ -226,6 +242,8 @@ export function applyMessage(room: Room, from: Sender, msg: ClientMsg): Room | {
         if (msg.base !== room.version) return room;
         if (!isTournament(msg.doc) || msg.doc.id !== room.doc.id) return { error: 'invalid' };
         return prune({ ...room, doc: msg.doc, version: room.version + 1 });
+      case 'hide':
+        return { ...room, hidden: msg.on === true };
       case 'freePlayer':
         return prune({ ...room, seats: without(room.seats, (id) => id === msg.playerId) });
       case 'freeTable':

@@ -157,9 +157,7 @@ function PlayerList({ t, update }: { t: Tournament; update: Update }) {
             <span className={`${s.name} ${p.dropped ? s.dropped : ''}`}>{p.name}</span>
             {p.dropped && <span className={s.tag}>Retirado</span>}
             {Object.hasOwn(seats, p.id) && <span className={s.tag}>{seats[p.id] ? 'Conectado' : 'Sin conexión'}</span>}
-            {!t.endedAt && (
-              <button className={s.textBtn} onClick={() => setEditing(p)} aria-label={`Editar a ${p.name}`}>Editar</button>
-            )}
+            <button className={s.textBtn} onClick={() => setEditing(p)} aria-label={`Editar a ${p.name}`}>Editar</button>
           </li>
         ))}
       </ul>
@@ -172,6 +170,8 @@ function EditPlayer({ t, player, update, onClose }: { t: Tournament; player: Tou
   const [name, setName] = useState(player.name);
   const taken = nameTaken(t, name, player.id);
   const send = useLive((st) => st.send);
+  const linked = useTournaments((st) => !!st.links[t.id]);
+  const anonymous = `Jugador ${t.players.findIndex((p) => p.id === player.id) + 1}`;
   const hasPhone = Object.hasOwn(useLiveView(t.id)?.seats ?? {}, player.id);
   const act = (fn: (x: Tournament) => Tournament) => {
     update(fn);
@@ -190,7 +190,12 @@ function EditPlayer({ t, player, update, onClose }: { t: Tournament; player: Tou
           <span className={c.fieldLabel}>{taken ? 'Ese nombre ya está en la lista' : 'Nombre'}</span>
           <input className={c.input} value={name} maxLength={30} onChange={(e) => setName(e.target.value)} autoComplete="off" />
         </label>
-        {player.dropped ? (
+        {linked && anonymous !== player.name && !nameTaken(t, anonymous, player.id) && (
+          <button type="button" className={c.secondary} onClick={() => act((x) => renamePlayer(x, player.id, anonymous))}>
+            Cambiar su nombre por "{anonymous}"
+          </button>
+        )}
+        {t.endedAt ? null : player.dropped ? (
           <button type="button" className={c.secondary} onClick={() => act((x) => restorePlayer(x, player.id))}>
             Anular el retiro
           </button>
@@ -204,7 +209,7 @@ function EditPlayer({ t, player, update, onClose }: { t: Tournament; player: Tou
             Liberar su teléfono
           </button>
         )}
-        {t.startedAt && !player.dropped && <p className={s.help}>Conserva sus puntos y no entra en las próximas mesas.</p>}
+        {t.startedAt && !t.endedAt && !player.dropped && <p className={s.help}>Conserva sus puntos y no entra en las próximas mesas.</p>}
         <div className={c.row}>
           <button type="button" className={c.ghost} onClick={onClose}>Cancelar</button>
           <button type="submit" className={c.primary} disabled={!name.trim() || taken}>Guardar</button>
@@ -467,7 +472,8 @@ export function TableHead({ t, n, size }: { t: Tournament; n: number; size: numb
   );
 }
 
-function PlayedTables({ t, index, update }: { t: Tournament; index: number; update: Update }) {
+/** Sin `update`, solo se ven. */
+export function PlayedTables({ t, index, update }: { t: Tournament; index: number; update?: Update }) {
   const [editing, setEditing] = useState<string | null>(null);
   const name = useNames(t);
   const view = useLiveView(t.id);
@@ -475,7 +481,7 @@ function PlayedTables({ t, index, update }: { t: Tournament; index: number; upda
   const { tables } = t.rounds[index];
   const at = tables.findIndex((x) => x.id === editing);
   const save = (places: Record<string, number> | null) => {
-    update((y) => setResult(y, index, tables[at].id, places));
+    update?.((y) => setResult(y, index, tables[at].id, places));
     setEditing(null);
   };
   return (
@@ -504,7 +510,7 @@ function PlayedTables({ t, index, update }: { t: Tournament; index: number; upda
                 <button className={c.secondary} onClick={() => send({ type: 'freeTable', tableId: x.id })} aria-label={`Liberar la mesa ${i + 1}`}>Liberar</button>
               </div>
             )}
-            {!t.endedAt && (
+            {update && !t.endedAt && (
               <button className={places ? c.secondary : s.result} onClick={() => setEditing(x.id)} aria-label={`${places ? 'Corregir' : 'Anotar'} el resultado de la mesa ${i + 1}`}>
                 {places ? 'Corregir' : 'Anotar resultado'}
               </button>
@@ -528,7 +534,8 @@ function PlayedTables({ t, index, update }: { t: Tournament; index: number; upda
 
 /* ---------- Tabla ---------- */
 
-function Standings({ t }: { t: Tournament }) {
+/** Tabla general y exportar. */
+export function Standings({ t }: { t: Tournament }) {
   const [error, setError] = useState(false);
   const round = currentRound(t);
   const missing = round && !isDraft(round) ? round.tables.filter((x) => !x.places).length : 0;

@@ -6,6 +6,7 @@ import { Menu } from '../screens/Menu';
 import { NewGame } from '../screens/NewGame';
 import { PlayerPanel } from '../screens/PlayerPanel';
 import { Records } from '../screens/Records';
+import { Results } from '../screens/Results';
 import { Table } from '../screens/Table';
 import { TableLocked } from '../screens/TableLocked';
 import { TournamentScreen } from '../screens/Tournament';
@@ -62,7 +63,7 @@ function HardwareBack() {
     const sub = CapApp.addListener('backButton', () => {
       if (runBackHandler()) return;
       const { pathname, hasGame } = where.current;
-      if (/^\/(torneo|entrar)\//.test(pathname)) nav('/torneos', { replace: true });
+      if (/^\/(torneo\/|entrar\/|resultados)/.test(pathname)) nav('/torneos', { replace: true });
       else if (hasGame && pathname !== '/mesa') nav('/mesa', { replace: true });
       else if (pathname === '/partidas' || pathname === '/torneos') nav('/nueva', { replace: true });
       else CapApp.minimizeApp().catch(() => {});
@@ -139,6 +140,7 @@ export function App() {
         <Route path="/partidas" element={<Records />} />
         <Route path="/torneos" element={<Tournaments />} />
         <Route path="/torneo/:id" element={<TournamentScreen />} />
+        {liveEnabled && <Route path="/resultados/:id?" element={<Results />} />}
         <Route path="/entrar/:id" element={<Join />} />
         <Route element={<GameLayout />}>
           <Route path="/mesa" element={<Table />} />

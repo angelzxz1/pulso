@@ -68,10 +68,11 @@ PARA TODA LA MESA
 • Sorteo de quién empieza.
 • Partidas guardadas en tu dispositivo: quién ganó, cuánto duró y el tiempo de cada uno.
 • Torneos de Commander: arma las mesas de cada ronda, suma los puntos y exporta la tabla.
+• Torneos conectados: los jugadores entran con un código QR, cada mesa envía su resultado y la partida puede pasar a otro teléfono. Requiere internet.
 
 SIMPLE Y PRIVADA
-• Funciona sin internet.
-• Sin cuentas, sin anuncios y sin recoger datos.
+• Funciona sin internet, salvo los torneos conectados.
+• Sin cuentas, sin anuncios y sin rastreadores.
 • La partida se guarda sola: si cierras la app, sigue donde la dejaste.
 • La pantalla no se apaga mientras juegas.
 
@@ -95,15 +96,28 @@ Pulso es una app independiente. No está afiliada, respaldada ni patrocinada por
 | Política de privacidad | `https://pulsotracker.com/privacidad` |
 | Anuncios | No contiene anuncios |
 | Acceso a la app | Toda la funcionalidad está disponible sin restricciones (no hay inicio de sesión) |
-| Clasificación de contenido | Categoría: "Utilidad, productividad, comunicación u otra". Responder **No** a todo (violencia, sexo, lenguaje, drogas, apuestas, interacción entre usuarios, compartir ubicación, compras digitales). Resultado esperado: apta para todos (PEGI 3 / Everyone) |
+| Clasificación de contenido | Categoría: "Utilidad, productividad, comunicación u otra". Responder **No** a todo (violencia, sexo, lenguaje, drogas, apuestas, interacción entre usuarios, compartir ubicación, compras digitales), con una excepción: si pregunta si los usuarios pueden **interactuar o compartir contenido** entre ellos, responder **Sí** (en un torneo conectado los nombres y resultados los ven otras personas; no hay chat ni mensajes). Puede añadir el aviso "Interacción entre usuarios" |
 | Público objetivo | 13 años o más (marcar solo 13-15, 16-17 y 18+). Elegir menores de 13 activa los requisitos del programa "Familias" |
 | ¿Atrae a niños? | No |
-| Seguridad de los datos | ¿Recopila o comparte datos? **No**. (Lo que se guarda queda solo en el dispositivo y nunca sale de él; eso no cuenta como "recopilar") |
+| Seguridad de los datos | **Sí recopila** (por los torneos conectados). Ver la tabla de abajo |
 | App gubernamental | No |
 | Funciones financieras | Ninguna |
 | Salud | No es una app de salud |
 | App de noticias | No |
 | Permisos sensibles | Ninguno (solo usa Internet y Vibración, que no requieren declaración) |
+
+### Seguridad de los datos, desde la versión con torneos conectados
+
+| Pregunta | Respuesta |
+|---|---|
+| ¿Recopila o comparte datos? | Sí |
+| ¿Se cifran en tránsito? | Sí |
+| ¿Permite crear una cuenta? | No |
+| ¿Se puede pedir que se borren? | Sí. El organizador los borra desde la app; también se puede pedir por la página de contacto de `https://pulsotracker.com/privacidad` |
+| Información personal → **Nombre** | Recopilado, no compartido. No efímero. **Opcional**. Finalidad: funcionalidad de la app |
+| Actividad en la app → **Otro contenido generado por el usuario** | Recopilado, no compartido. No efímero. **Opcional**. Finalidad: funcionalidad de la app (nombre del torneo, partidas y resultados) |
+
+"No compartido" porque Cloudflare actúa como proveedor de servicio y los resultados los publica el propio organizador después de un aviso en la app. Revisa las definiciones vigentes en el formulario antes de enviarlo.
 
 ## 5. Orden de publicación
 

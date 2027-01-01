@@ -73,6 +73,7 @@ export function Tournaments() {
       )}
       <button className={c.primary} onClick={() => setCreating(true)}>Crear torneo</button>
       {liveEnabled && <button className={c.ghost} onClick={() => setEntering(true)}>Entrar con un código</button>}
+      {liveEnabled && <button className={c.ghost} onClick={() => nav('/resultados')}>Buscar resultados por ID</button>}
       {entering && <EnterSheet onClose={() => setEntering(false)} />}
 
       {creating && (
@@ -97,7 +98,7 @@ export function Tournaments() {
       )}
       {deleting && (
         <ConfirmSheet
-          title={`¿Borrar el torneo "${deleting.name}" con sus resultados?${links[deleting.id] ? ' Se borra solo de este teléfono.' : ''}`}
+          title={`¿Borrar el torneo "${deleting.name}" con sus resultados?${links[deleting.id] ? ' En el servidor seguirá: para borrarlo también allí, ábrelo y usa Privacidad.' : ''}`}
           confirmLabel="Borrar"
           onClose={() => setDeleting(null)}
           onConfirm={() => {

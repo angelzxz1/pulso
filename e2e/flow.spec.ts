@@ -168,7 +168,7 @@ test.describe('tablet', () => {
 test('la política de privacidad está publicada', async ({ page }) => {
   await page.goto('/privacidad.html');
   await expect(page.getByRole('heading', { name: 'Política de privacidad de Pulso' })).toBeVisible();
-  await expect(page.getByText('Pulso no recoge, no envía y no comparte ningún dato personal.')).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Torneos conectados' })).toBeVisible();
 });
 
 test('tocar la mesa de los dados vuelve a lanzar el último', async ({ page }) => {

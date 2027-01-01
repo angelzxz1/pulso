@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { applyMessage, isTournament, mergeTournament, parseCode, same, showCode, type ClientMsg, type Room } from './live';
+import { applyMessage, expire, isTournament, mergeTournament, parseCode, same, showCode, type ClientMsg, type Room } from './live';
 import { DEFAULT_RULES, addPlayers, createTournament, prepareRound, setResult, startRound, type Tournament } from './tournament';
 
 const started = (n: number) => startRound(prepareRound(addPlayers(createTournament('Prueba', DEFAULT_RULES, 1), Array.from({ length: n }, (_, i) => `J${i}`)), 2), 3);
 const places = (t: Tournament, table: number) => Object.fromEntries(t.rounds.at(-1)!.tables[table].playerIds.map((id, i) => [id, i + 1]));
-const room = (doc: Tournament): Room => ({ version: 1, doc, orgHash: 'x', joinKey: 'ABC234', seats: {}, phones: {} });
+const room = (doc: Tournament): Room => ({ version: 1, doc, orgHash: 'x', joinKey: 'ABC234', seats: {}, phones: {}, hidden: false, touchedAt: 1 });
 const ok = (r: Room, from: Parameters<typeof applyMessage>[1], msg: ClientMsg) => {
   const next = applyMessage(r, from, msg);
   if ('error' in next) throw new Error(next.error);
@@ -108,6 +108,18 @@ describe('sala', () => {
     const free = ok(r, ORG, { type: 'freeTable', tableId: one.id });
     expect(ok(free, phone('B'), { type: 'phone', tableId: one.id, on: true }).phones).toEqual({ [one.id]: beto });
     expect(ok(r, ORG, { type: 'freePlayer', playerId: ana })).toMatchObject({ phones: {}, seats: { [beto]: 'B' } });
+  });
+
+  it('a los 90 días quedan los resultados sin teléfonos; sin resultados, nada', () => {
+    const r = { ...room(t), seats: { [ana]: 'A' }, phones: { [one.id]: ana } };
+    expect(expire(r)).toBeNull();
+    const doc = setResult(t, 0, one.id, places(t, 0));
+    expect(expire({ ...r, doc })).toMatchObject({ doc, seats: {}, phones: {} });
+  });
+
+  it('solo el organizador oculta los resultados', () => {
+    expect(ok(room(t), ORG, { type: 'hide', on: true }).hidden).toBe(true);
+    expect(ok(room(t), phone('A'), { type: 'hide', on: true }).hidden).toBe(false);
   });
 
   it('un cambio sobre una versión vieja no pisa nada; un jugador no puede organizar', () => {

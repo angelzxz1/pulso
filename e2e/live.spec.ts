@@ -281,3 +281,63 @@ test('el organizador anota la mesa mientras se juega: la partida se cierra', asy
   await ana.getByRole('button', { name: 'Ir al torneo' }).click();
   await expect(ana.getByRole('heading', { name: 'Tabla general' })).toBeVisible();
 });
+
+test('resultados por ID: en juego, terminados, ocultos, sin un nombre y borrados', async ({ page, browser }) => {
+  const { code, link } = await organize(page, ['Ana', 'Beto']);
+  const id = code.slice(0, 9);
+  const ana = await phone(browser, link, 'Ana');
+  await page.getByRole('button', { name: 'Restar a Rondas' }).click({ clickCount: 2 });
+  await startRound(page);
+  const ctx = await browser.newContext();
+  const guest = await ctx.newPage();
+  const search = async () => {
+    await guest.goto('/torneos');
+    await guest.getByRole('button', { name: 'Buscar resultados por ID' }).click();
+    await guest.getByLabel('ID del torneo').fill(id.toLowerCase());
+    await guest.getByRole('button', { name: 'Buscar', exact: true }).click();
+  };
+  await search();
+  await expect(guest.getByRole('alert')).toContainText('no ha terminado');
+
+  await page.getByRole('button', { name: /Anotar el resultado/ }).click();
+  const rows = page.getByRole('dialog').getByRole('radiogroup');
+  for (let i = 0; i < 2; i++) await rows.nth(i).getByRole('radio', { name: String(i + 1), exact: true }).click();
+  await page.getByRole('button', { name: 'Guardar' }).click();
+  await page.getByRole('button', { name: 'Terminar torneo' }).click();
+  await page.getByRole('button', { name: 'Terminar', exact: true }).click();
+  await expect(ana.getByText(/^El torneo terminó/)).toBeVisible();
+
+  await search();
+  await expect(guest.getByRole('heading', { name: 'Torneo conectado' })).toBeVisible();
+  await expect(guest.getByRole('row').filter({ hasText: 'Beto' })).toBeVisible();
+  const download = guest.waitForEvent('download');
+  await guest.getByRole('button', { name: 'Mesa por mesa' }).click();
+  expect((await download).suggestedFilename()).toContain(id);
+  await guest.getByRole('radio', { name: 'Mesas' }).click();
+  await expect(guest.getByRole('article', { name: 'Ronda 1, mesa 1' })).toContainText('5 pts');
+  await expect(guest.getByRole('button', { name: /Corregir|Anotar/ })).toHaveCount(0);
+
+  // Terminado, todavía se puede quitar un nombre.
+  await page.getByRole('radio', { name: 'Jugadores' }).click();
+  await page.getByRole('button', { name: 'Editar a Beto' }).click();
+  await page.getByRole('button', { name: 'Cambiar su nombre por "Jugador 2"' }).click();
+  await expect(ana.getByRole('row').filter({ hasText: 'Jugador 2' })).toBeVisible();
+  await search();
+  await expect(guest.getByRole('row').filter({ hasText: 'Jugador 2' })).toBeVisible();
+  await expect(guest.getByText('Beto')).toHaveCount(0);
+
+  await page.getByRole('button', { name: 'Resultados', exact: true }).click();
+  await page.getByText('Privacidad', { exact: true }).click();
+  await page.getByRole('switch', { name: /Mostrar los resultados/ }).click();
+  await expect(page.getByText('Los resultados están ocultos.')).toBeVisible();
+  await search();
+  await expect(guest.getByRole('alert')).toContainText('ocultó');
+
+  await page.getByRole('button', { name: 'Borrar del servidor' }).click();
+  await page.getByRole('button', { name: 'Borrar', exact: true }).click();
+  await expect(page.getByRole('button', { name: 'Resultados', exact: true })).toHaveCount(0);
+  await expect(page.getByRole('heading', { name: 'Torneo conectado' })).toBeVisible();
+  await expect(ana.getByText('No encontramos ese torneo')).toBeVisible();
+  await search();
+  await expect(guest.getByRole('alert')).toContainText('No hay ningún torneo');
+});

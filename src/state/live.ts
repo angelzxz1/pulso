@@ -1,7 +1,7 @@
 import { create } from 'zustand';
 import { pauseGame } from '../logic/clock';
-import { mergeTournament, openTable, same, savedGameOk, type ClientMsg, type LiveError, type LiveView, type ServerMsg } from '../logic/live';
-import type { Tournament } from '../logic/tournament';
+import { isId, isTournament, mergeTournament, openTable, same, savedGameOk, type ClientMsg, type LiveError, type LiveView, type ServerMsg } from '../logic/live';
+import { showId, type Tournament } from '../logic/tournament';
 import { tableLock } from '../logic/tournamentGame';
 import type { Game } from '../logic/types';
 import { isNative } from './platform';
@@ -24,6 +24,24 @@ const SAVE_TURN_MS = 2000;
 /** Enlace del QR: abre la web aunque no se tenga la app. */
 export const joinUrl = (id: string, key: string) => `${isNative ? 'https://pulsotracker.com' : location.origin}/entrar/${id}#${key}`;
 
+/** Enlace a los resultados finales. */
+export const resultsUrl = (id: string) => `${isNative ? 'https://pulsotracker.com' : location.origin}/resultados/${showId(id)}`;
+
+export type Results = Tournament | 'notfound' | 'hidden' | 'playing' | 'offline';
+
+export async function findResults(id: string): Promise<Results> {
+  if (!isId(id)) return 'notfound';
+  try {
+    const res = await fetch(`${API}/t/${id}`, { signal: AbortSignal.timeout(15_000) });
+    const body: unknown = await res.json();
+    if (res.ok) return isTournament(body) ? body : 'offline';
+    const { error } = body as { error?: string };
+    return error === 'notfound' || error === 'hidden' || error === 'playing' ? error : 'offline';
+  } catch {
+    return 'offline';
+  }
+}
+
 export type LiveRole = 'org' | 'player';
 
 interface LiveState {
@@ -31,7 +49,7 @@ interface LiveState {
   status: 'off' | 'connecting' | 'on';
   error: LiveError | null;
   /** Teléfonos del torneo que se organiza. */
-  view: LiveView | null;
+  view: (LiveView & { hidden?: boolean }) | null;
   send: (msg: ClientMsg) => boolean;
 }
 
@@ -174,6 +192,10 @@ export function openLive(id: string, role: LiveRole): () => void {
       if (m.type === 'error') {
         // "taken": otro teléfono se adelantó; el estado que llega después ya lo muestra.
         if (m.code !== 'taken') stop(m.code);
+        return;
+      }
+      if (m.type === 'erased') {
+        store.getState().unlink(id);
         return;
       }
       if (m.type === 'game') {

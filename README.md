@@ -11,7 +11,7 @@ La fuente de verdad es [`ESPECIFICACION.md`](ESPECIFICACION.md); las capturas es
 |---|---|
 | Nombre | Pulso |
 | Subtítulo en tiendas | Vida y reloj para tu mesa |
-| Servidor de torneos | `server/`: Cloudflare Worker con una sala (Durable Object) por torneo. Local: `npm install` y `npm run dev` en `server/`. **Aún sin publicar**; la app solo ofrece conectar mesas si se compila con `VITE_API_URL` |
+| Servidor de torneos | `server/`: Cloudflare Worker con una sala (Durable Object) por torneo. Local: `npm install` y `npm run dev` en `server/`. **Aún sin publicar** (ver "Servidor de torneos") |
 | Web | https://pulsotracker.com (Cloudflare Pages: build `npm run build`, salida `dist`; cada push a `main` publica) |
 | Identificador (Android `applicationId` / iOS Bundle ID) | `com.angelzxz1.pulso` — **no cambiarlo** después de la primera subida a las tiendas |
 
@@ -40,14 +40,43 @@ npx cap open ios     # abre Xcode (solo en macOS)
 
 ```
 src/
-  app/          rutas: /nueva, /mesa, /jugador/:id, /menu, /partidas
+  app/          rutas: /nueva, /mesa, /jugador/:id, /menu, /partidas, /torneos, /torneo/:id, /entrar/:id, /resultados/:id
   state/        store Zustand, adaptador de storage (localStorage / Preferences), wake lock, vibración, orientación
   logic/        funciones puras con tests: clock.ts (§6), turns.ts, counters.ts, history.ts (deshacer, historial, partida terminada), dice.ts (§9), shake.ts, layout.ts (§8), game.ts
   components/   PlayerTile (large | normal | compact | tablet | wide), SeatGrid, LayoutPicker, CenterHub, Chips, HoldButton, Controls, DieFace
   screens/      NewGame, Table, PlayerPanel, Menu, Records
   styles/       tokens.css (§4), global.css
 e2e/            pruebas de Playwright
+server/         servidor de torneos (usa src/logic/live.ts y tournament.ts)
 ```
+
+## Servidor de torneos
+
+Sin `VITE_API_URL` la app no ofrece conectar mesas ni buscar resultados. En local:
+
+```bash
+cd server && npm install && npm run dev                 # http://localhost:8787
+VITE_API_URL=http://localhost:8787 npm run dev          # la app, en otra terminal
+```
+
+Publicarlo (una vez), en este orden:
+
+```bash
+cd server
+npx wrangler login                    # abre el navegador; autoriza la cuenta de Cloudflare
+npx wrangler secret put ADMIN_KEY     # una clave larga, para borrar un torneo a pedido de alguien
+npm run deploy                        # crea api.pulsotracker.com
+```
+
+Después, crear `.env.production` con `VITE_API_URL=https://api.pulsotracker.com`, compilar y publicar la web y la app.
+
+Borrar un torneo como administrador: `curl -X DELETE -H "Authorization: Bearer CLAVE" https://api.pulsotracker.com/t/ID_SIN_GUION`
+
+- Sin cuentas. El organizador tiene un código privado de 24 caracteres y los jugadores uno de 14; el servidor guarda solo el hash del código privado y de la clave de cada teléfono.
+- El organizador edita en su teléfono y el servidor acepta el cambio solo si parte de la última versión; si no, la app junta los cambios (`mergeTournament`) y reintenta. Los resultados se juntan mesa por mesa.
+- Un solo teléfono lleva cada mesa. Su partida se respalda al cambiar de turno y cada 30 s.
+- A los 90 días sin cambios se borran partidas y teléfonos; los resultados quedan. `npm run dev:expire` lo prueba con 3 segundos.
+- Plan gratuito de Cloudflare: 100.000 peticiones y 13.000 GB-s al día. Si se superan, el servidor falla hasta las 00:00 UTC y las mesas envían el resultado después.
 
 ## Decisiones abiertas (§16): valores usados
 
