@@ -39,11 +39,11 @@ npx cap open ios     # abre Xcode (solo en macOS)
 
 ```
 src/
-  app/          rutas: /nueva, /mesa, /jugador/:id, /menu
+  app/          rutas: /nueva, /mesa, /jugador/:id, /menu, /partidas
   state/        store Zustand, adaptador de storage (localStorage / Preferences), wake lock, vibración, orientación
-  logic/        funciones puras con tests: clock.ts (§6), counters.ts, dice.ts (§9), layout.ts (§8), game.ts
+  logic/        funciones puras con tests: clock.ts (§6), turns.ts, counters.ts, history.ts (deshacer, historial, partida terminada), dice.ts (§9), shake.ts, layout.ts (§8), game.ts
   components/   PlayerTile (large | normal | compact | tablet | wide), SeatGrid, LayoutPicker, CenterHub, Chips, HoldButton, Controls, DieFace
-  screens/      NewGame, Table, PlayerPanel, Menu
+  screens/      NewGame, Table, PlayerPanel, Menu, Records
   styles/       tokens.css (§4), global.css
 e2e/            pruebas de Playwright
 ```
@@ -52,9 +52,9 @@ e2e/            pruebas de Playwright
 
 | Tema | Decisión |
 |---|---|
-| Reloj en 0 (Banco y Por turno) | Vibra una vez al cruzar 0 y sigue en negativo, en rojo. No elimina a nadie. |
+| Reloj en 0 (Banco y Por turno) | Avisa al quedar 1 minuto y al cruzar 0 (vibración y sonido, cada uno se puede apagar) y sigue en negativo, en rojo. No elimina a nadie. |
 | Bono al recibir turno | Se quitó (cambio pedido después de probar en partidas reales). El banco solo baja mientras corre. |
-| Vida ≤ 0, veneno 10, daño de comandante 21 | Solo se ven los números. Sin pantalla de derrota. |
+| Vida ≤ 0, veneno 10, daño de comandante 21 | El jugador queda **eliminado**: su cuadro se apaga y su reloj no corre. Se puede cambiar a mano en su panel. |
 | Mantener presionado | ±10 a los 500 ms y luego cada 500 ms. Si se suelta antes de 500 ms cuenta como toque (±1). |
 | Tablet con 5 o 6 jugadores | Mismo cuadro de tablet con columna lateral; si el cuadro es angosto, −/+ van debajo de la vida y la columna se afina. |
 
@@ -67,6 +67,18 @@ e2e/            pruebas de Playwright
 - **Distribución (cambio pedido después de la spec):** en el teléfono, por defecto los jugadores se sientan en los **lados largos** ("A los lados"): los cuadros se giran 90° y quedan anchos, como en Lifetap. Con 5 y 6 jugadores va uno arriba (y uno abajo con 6) y el resto a los lados. La distribución de §8 sigue disponible como "Arriba y abajo". Se elige en Nueva partida y se puede cambiar en plena partida desde el Menú. Con 2 jugadores y en tablet no hay que elegir: los lados largos ya son arriba y abajo. Cada asiento se gira por separado dentro de una cuadrícula (`SeatGrid`); los girados 90° usan unidades de contenedor (`cqh`/`cqw`) para cambiar ancho por alto.
 - **Color del jugador siempre puesto (cambio pedido):** el fondo de cada cuadro siempre lleva el tinte de su color, para reconocer a cada jugador aunque nadie ponga nombres. El reloj que corre se marca con el **borde encendido** (color pleno y brillo). En el panel, las filas de daño de comandante también llevan el color de cada rival.
 - **Cambio de vida reciente (como Lifetap):** junto a la vida aparece cuánto se sumó o restó (`+3`, `−5`); se acumula mientras siguen los toques y se desvanece 2 s después del último. También en el encabezado del panel.
+- **Deshacer (cambio pedido):** botón en el centro de la mesa y en el panel. Revierte el último cambio de vida, contadores, maná, tokens, marcas o ronda; los toques seguidos sobre lo mismo (menos de 2 s entre uno y otro) son un solo cambio. No toca los relojes. Hasta 50 pasos, solo en memoria: al cerrar la app se pierden.
+- **Historial de vida (cambio pedido):** en el panel, `40 → 37 −3` con la ronda y la duración. Solo dice de quién fue el daño cuando es de comandante, porque es lo único que la app sabe.
+- **Eliminados (cambio pedido):** se calcula de la vida, el veneno y el daño de comandante, así que corregir el número (o deshacer) revive al jugador. En el panel se puede marcar a mano (se rindió) o desmarcar (una carta le permite seguir). Cuando queda uno, se paran los relojes y a los 1,5 s se propone guardar la partida; "Seguir jugando" lo quita.
+- **Monarca e iniciativa (cambio pedido):** se ponen en juego desde el panel. Desde entonces cada cuadro muestra la marca y un toque se la lleva.
+- **Turnos y rondas (cambio pedido):** no hay botón de pasar turno. El turno se cuenta cuando el reloj pasa al **siguiente** jugador de la mesa que sigue en juego; pasar a otro es responder y no cuenta. Límite conocido: si el que responde es justo el siguiente (siempre, con 2 jugadores), cuenta como turno; la ronda se corrige en el Menú. Sin reloj, la ronda se avanza tocándola en la mesa.
+- **Sorteo de quién empieza (cambio pedido):** una luz recorre los cuadros hasta el elegido (con `crypto`, como los dados). No obliga: el primer reloj que se toca es el primer turno.
+- **Nombres por defecto = color (cambio pedido):** "Azul", "Ámbar"… Si no se escribe un nombre propio, cambia junto con el color.
+- **12 colores (cambio pedido):** los 6 de la spec más rojo, celeste, lima, fucsia, marrón y blanco. Los asientos por defecto siguen usando los 6 primeros.
+- **Tamaño de la vida (cambio pedido):** Normal, Grande o Máxima, desde el Menú. Con las dos últimas el número llena el hueco libre de cada cuadro (unidades de contenedor) según cuántas cifras tenga. En Normal se achica solo si no cabe (3 cifras con 6 jugadores en un teléfono chico).
+- **Varios dados y sacudir (cambio pedido):** de 1 a 6 a la vez, con la suma. Sacudir lanza el último dado, solo con el Menú abierto, y viene apagado.
+- **Partidas guardadas (cambio pedido):** solo en el dispositivo, las últimas 200. Se guardan al elegir ganador en "Terminar partida", al quedar uno en pie o al empezar otra.
+- **Datos guardados, versión 2:** `migrate` en `store.ts` completa las partidas de la versión 1 y cambia "Jugador N" por el color.
 - **Panel:** el daño de comandante va primero; después contadores, maná y tokens.
 - **Encabezado fijo:** el botón "‹ Mesa" se queda arriba al bajar por el panel, el menú y Nueva partida.
 - **Botón atrás de Android** (`@capacitor/app`): cierra la hoja abierta; si no hay, vuelve a la mesa desde el panel, el menú o Nueva partida; en la mesa minimiza la app en vez de cerrarla.

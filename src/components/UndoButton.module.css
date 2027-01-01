@@ -1,0 +1,13 @@
+.wrap { position: relative; flex: none; display: inline-flex; }
+.btn {
+  width: 44px; height: 44px; border-radius: 14px; background: var(--hub); color: var(--text-2);
+  display: grid; place-items: center;
+}
+.btn:disabled { opacity: .35; }
+.msg {
+  position: absolute; z-index: 20; top: calc(100% + 6px); left: 50%; translate: -50% 0; padding: 8px 12px; border-radius: 10px;
+  background: var(--selected-bg); color: var(--selected-fg); font-size: 13px; font-weight: 600; white-space: nowrap;
+  pointer-events: none; visibility: hidden;
+}
+.msg[data-on] { visibility: visible; }
+.msg[data-align='right'] { left: auto; right: 0; translate: none; }

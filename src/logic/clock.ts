@@ -1,3 +1,5 @@
+import { isOut } from './counters';
+import { advanceTurn } from './turns';
 import type { Game, GameSettings, Player } from './types';
 
 const MIN = 60_000;
@@ -20,7 +22,7 @@ export function settle(game: Game, now: number): Game {
     elapsedMs: game.elapsedMs + delta,
     runningSince: now,
     players: game.players.map((p) =>
-      p.id === game.runningPlayerId ? { ...p, clockMs: p.clockMs - delta } : p,
+      p.id === game.runningPlayerId ? { ...p, clockMs: p.clockMs - delta, usedMs: p.usedMs + delta } : p,
     ),
   };
 }
@@ -28,7 +30,9 @@ export function settle(game: Game, now: number): Game {
 /** §6.1: tocar la zona de reloj de un jugador. */
 export function tapClock(game: Game, playerId: string, now: number): Game {
   if (game.settings.clockMode === 'none') return game;
-  if (!game.players.some((p) => p.id === playerId)) return game;
+  const player = game.players.find((p) => p.id === playerId);
+  // El reloj de un jugador eliminado no se puede poner a correr.
+  if (!player || (isOut(player) && game.runningPlayerId !== playerId)) return game;
   const g = settle(game, now);
 
   if (g.runningPlayerId === playerId) {
@@ -42,7 +46,7 @@ export function tapClock(game: Game, playerId: string, now: number): Game {
       ? g.players.map((p) => (p.id === playerId ? { ...p, clockMs: g.settings.perTurnMinutes * MIN } : p))
       : g.players;
 
-  return { ...g, players, runningPlayerId: playerId, runningSince: now, lastRunningPlayerId: playerId };
+  return { ...advanceTurn(g, playerId), players, runningPlayerId: playerId, runningSince: now, lastRunningPlayerId: playerId };
 }
 
 /** Tiempo restante que se ve ahora para un jugador. */
@@ -92,4 +96,11 @@ export function formatDuration(ms: number): string {
   const m = Math.floor((totalSec % 3600) / 60);
   const s = totalSec % 60;
   return `${h}:${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
+}
+
+/** Aviso que toca al pasar de `before` a `after` ms restantes. */
+export function crossedAlert(before: number, after: number): 'minute' | 'zero' | null {
+  if (before > 0 && after <= 0) return 'zero';
+  if (before > MIN && after <= MIN) return 'minute';
+  return null;
 }

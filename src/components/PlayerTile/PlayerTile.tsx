@@ -2,13 +2,15 @@ import { useNavigate } from 'react-router-dom';
 import type { CSSProperties, MouseEvent } from 'react';
 import { ALERT_MS, barFraction, formatClock, playerClockNow, totalClockMs } from '../../logic/clock';
 import { tintedBackground } from '../../logic/color';
-import { COMMANDER_ALERT, adjustLife, tableChips } from '../../logic/counters';
+import { COMMANDER_ALERT, adjustLife, isOut, tableChips } from '../../logic/counters';
+import { notStarted } from '../../logic/turns';
 import type { TileVariant } from '../../logic/layout';
 import type { Game, Player } from '../../logic/types';
 import { useLifeDelta } from '../../state/hooks';
 import { useApp } from '../../state/store';
 import { Chips } from '../Chips';
 import { HoldButton } from '../HoldButton';
+import { Markers } from '../Markers';
 import s from './PlayerTile.module.css';
 
 interface Props {
@@ -20,14 +22,18 @@ interface Props {
   lifeSize?: number;
   /** Tablet: columna lateral a la izquierda, para que mire al centro de la mesa. */
   mirror?: boolean;
+  /** Borde encendido por el sorteo de quién empieza. */
+  lit?: boolean;
 }
 
-export function PlayerTile({ game, player, variant, now, lifeSize, mirror }: Props) {
+export function PlayerTile({ game, player, variant, now, lifeSize, mirror, lit }: Props) {
   const tap = useApp((st) => st.tap);
   const updatePlayer = useApp((st) => st.updatePlayer);
+  const lifeMode = useApp((st) => st.lifeSize);
   const nav = useNavigate();
 
   const hasClock = game.settings.clockMode !== 'none';
+  const out = isOut(player);
   const running = game.runningPlayerId === player.id;
   const ms = playerClockNow(game, player, now);
   const alert = ms < ALERT_MS;
@@ -41,16 +47,25 @@ export function PlayerTile({ game, player, variant, now, lifeSize, mirror }: Pro
 
   const clockCls = `${s.clock} ${alert ? s.clockAlert : running ? s.clockRun : ''}`;
   const barCls = `${s.barFill} ${alert ? s.barAlert : running ? s.barRun : ''}`;
-  const clockText = <span className={clockCls} aria-hidden="true">{formatClock(ms)}</span>;
+  const clockText = out ? (
+    <span className={s.outTag}>Eliminado</span>
+  ) : hasClock ? (
+    <span className={clockCls} aria-hidden="true">{formatClock(ms)}</span>
+  ) : null;
   const bar = (
     <div className={s.bar} aria-hidden="true">
       <div className={barCls} style={{ width: `${frac * 100}%` }} />
     </div>
   );
-  const zoneLabel = `${running ? 'Pausar' : 'Correr'} el reloj de ${player.name}`;
+  const zoneLabel = out ? `${player.name} está eliminado` : `${running ? 'Pausar' : 'Correr'} el reloj de ${player.name}`;
   const delta = useLifeDelta(player.life);
   const life = (
-    <div className={s.life} aria-label={`Vida de ${player.name}: ${player.life}`}>
+    <div
+      className={s.life}
+      data-size={lifeMode}
+      style={{ '--chars': Math.max(2, String(player.life).length) } as CSSProperties}
+      aria-label={`Vida de ${player.name}: ${player.life}`}
+    >
       <span className={s.lifeNum}>
         {player.life}
         <LifeDelta {...delta} />
@@ -67,7 +82,8 @@ export function PlayerTile({ game, player, variant, now, lifeSize, mirror }: Pro
   );
   const openPanel = () => nav(`/jugador/${player.id}`);
   const chips = tableChips(player);
-  const tileCls = `${s.tile} ${running ? s.active : ''} ${hasClock ? s.tappable : ''}`;
+  if (notStarted(game) && game.starterId === player.id) chips.unshift('EMPIEZA');
+  const tileCls = `${s.tile} ${running || lit ? s.active : ''} ${out ? s.out : ''} ${hasClock && !out ? s.tappable : ''}`;
 
   /**
    * Tocar cualquier parte del cuadro corre o pausa su reloj, salvo los botones
@@ -75,7 +91,7 @@ export function PlayerTile({ game, player, variant, now, lifeSize, mirror }: Pro
    * La zona de reloj sigue siendo un <button> para el teclado y los lectores de pantalla.
    */
   const onTileClick = (e: MouseEvent<HTMLElement>) => {
-    if (!hasClock) return;
+    if (!hasClock || out) return;
     const target = e.target as HTMLElement;
     if (target.closest(`button, .${s.pm}`)) return;
     tap(player.id);
@@ -118,7 +134,11 @@ export function PlayerTile({ game, player, variant, now, lifeSize, mirror }: Pro
     return (
       <section className={tileCls} data-variant="tablet" data-mirror={mirror || undefined} style={style} aria-label={player.name} onClick={onTileClick}>
         <div className={s.left}>
-          <span className={s.name}>{player.name}</span>
+          <div className={s.nameRow}>
+            <span className={s.name}>{player.name}</span>
+            {!hasClock && clockText}
+            <Markers game={game} player={player} />
+          </div>
           <div className={s.tabletLifeRow}>
             {minus(s.tabletBtn)}
             {life}
@@ -130,7 +150,7 @@ export function PlayerTile({ game, player, variant, now, lifeSize, mirror }: Pro
           </button>
         </div>
         {hasClock ? (
-          <button className={s.right} onClick={() => tap(player.id)} aria-label={zoneLabel} aria-pressed={running}>
+          <button className={s.right} disabled={out} onClick={() => tap(player.id)} aria-label={zoneLabel} aria-pressed={running}>
             {rightContent}
           </button>
         ) : (
@@ -140,17 +160,24 @@ export function PlayerTile({ game, player, variant, now, lifeSize, mirror }: Pro
     );
   }
 
+  const meta = (
+    <div className={s.meta}>
+      <Markers game={game} player={player} />
+      <Chips chips={chips} />
+    </div>
+  );
+
   if (variant === 'wide') {
     const head = (
       <>
         <span className={s.name}>{player.name}</span>
-        {hasClock && clockText}
+        {clockText}
       </>
     );
     return (
       <section className={tileCls} data-variant="wide" style={style} aria-label={player.name} onClick={onTileClick}>
         {hasClock ? (
-          <button className={s.head} onClick={() => tap(player.id)} aria-label={zoneLabel} aria-pressed={running}>
+          <button className={s.head} disabled={out} onClick={() => tap(player.id)} aria-label={zoneLabel} aria-pressed={running}>
             {head}
           </button>
         ) : (
@@ -163,7 +190,7 @@ export function PlayerTile({ game, player, variant, now, lifeSize, mirror }: Pro
           {plus(s.wideBtn)}
         </div>
         <div className={s.footer}>
-          <Chips chips={chips} />
+          {meta}
           <button className={s.link} onClick={openPanel}>
             <span className={s.linkLong}>Contadores y maná</span>
             <span className={s.linkShort} aria-hidden="true">Detalles</span>
@@ -177,7 +204,7 @@ export function PlayerTile({ game, player, variant, now, lifeSize, mirror }: Pro
     <>
       <div className={s.head}>
         <span className={s.name}>{player.name}</span>
-        {hasClock && clockText}
+        {clockText}
       </div>
       {hasClock && bar}
       {life}
@@ -193,7 +220,7 @@ export function PlayerTile({ game, player, variant, now, lifeSize, mirror }: Pro
   return (
     <section className={tileCls} data-variant={variant} style={style} aria-label={player.name} onClick={onTileClick}>
       {hasClock ? (
-        <button className={s.zone} onClick={() => tap(player.id)} aria-label={zoneLabel} aria-pressed={running}>
+        <button className={s.zone} disabled={out} onClick={() => tap(player.id)} aria-label={zoneLabel} aria-pressed={running}>
           {zoneInner}
         </button>
       ) : (
@@ -205,12 +232,12 @@ export function PlayerTile({ game, player, variant, now, lifeSize, mirror }: Pro
       </div>
       {variant === 'large' ? (
         <div className={s.footer}>
-          <Chips chips={chips} />
+          {meta}
           {link}
         </div>
       ) : (
         <>
-          <Chips chips={chips} />
+          {meta}
           {link}
         </>
       )}

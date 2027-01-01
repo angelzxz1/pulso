@@ -58,6 +58,20 @@ export function maxCommanderDamage(p: Player): number {
   return Object.values(p.commanderDamage).reduce((m, v) => Math.max(m, v), 0);
 }
 
+/** ¿Pierde según las reglas? Vida 0, 10 de veneno o 21 de daño de un mismo comandante. */
+export function isLethal(p: Player): boolean {
+  return p.life <= 0 || p.poison >= POISON_MAX || maxCommanderDamage(p) >= COMMANDER_DAMAGE_MAX;
+}
+
+export function isOut(p: Player): boolean {
+  return p.outOverride ? p.outOverride === 'out' : isLethal(p);
+}
+
+/** Cambia el estado a mano. Si coincide con las reglas, vuelve a mandar la regla. */
+export function setOut(p: Player, out: boolean): Player {
+  return { ...p, outOverride: out === isLethal(p) ? undefined : out ? 'out' : 'in' };
+}
+
 export function setLinkCommanderDamage(p: Player, on: boolean): Player {
   return { ...p, linkCommanderDamageToLife: on };
 }

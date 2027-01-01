@@ -41,6 +41,17 @@
   50% { box-shadow: inset 0 0 0 1px var(--pc), 0 0 8px -4px var(--pc); }
 }
 
+/* Eliminado: apagado, pero con −/+ y detalles a mano por si hay que corregir. */
+.out { background: var(--panel); border-color: var(--panel-border); }
+.out .life, .out .name, .out .chips, .out .bar, .out .cmdList { opacity: .4; }
+.outTag { font-size: 12px; font-weight: 700; color: var(--alert); flex: none; }
+
+/* Marcas (monarca, iniciativa) y chips. */
+.meta { display: flex; align-items: center; gap: 8px; flex: none; min-width: 0; }
+.meta .chips { flex: 1 1 0; }
+.footer .meta { flex: 1; }
+.nameRow { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 28px; flex: none; }
+
 /* Zona de reloj: nombre + reloj, barra y vida. */
 .zone {
   flex: 1 1 auto;
@@ -83,6 +94,13 @@ button.zone:active { background: none; }
   letter-spacing: -.02em;
 }
 .lifeNum { position: relative; }
+
+/* El hueco libre manda: --fit es lo más grande que cabe, según cuántas cifras tenga la vida.
+   Normal usa el tamaño del cuadro (1em) salvo que no quepa; Grande y Máxima crecen hasta llenar. */
+.life { container-type: size; align-self: stretch; grid-template: 100% / 100%; }
+.lifeNum { --fit: min(100cqw / (var(--chars) * .64), 118cqh); font-size: min(1em, var(--fit)); }
+.life[data-size='large'] .lifeNum { font-size: max(min(1em, var(--fit)), .78 * var(--fit)); }
+.life[data-size='max'] .lifeNum { font-size: var(--fit); }
 
 /* Cambio de vida reciente, a la derecha del número. */
 .delta {
@@ -135,6 +153,15 @@ button.zone:active { background: none; }
 @container (max-height: 150px) {
   .tile[data-variant='wide'] .bar { display: none; }
   .tile[data-variant='wide'] .link { min-height: 34px; }
+}
+/* Cuadros mínimos (6 jugadores en un teléfono chico): que quepan −, vida, + y las marcas. */
+@container (max-width: 150px) {
+  .wideMain { gap: 2px; }
+  .wideBtn { width: 32px; border-radius: 10px; font-size: 20px; }
+  .tile[data-variant='wide'] .life { font-size: 30px; }
+  .footer { gap: 4px; }
+  .footer .meta { gap: 3px; }
+  .tile[data-variant='wide'] .link { font-size: 11px; padding: 0 4px; }
 }
 .footer .chips { flex: 1; }
 

@@ -1,0 +1,13 @@
+.markers { display: flex; gap: 6px; flex: none; }
+.marker {
+  position: relative; width: 32px; height: 28px; border-radius: 10px; display: grid; place-items: center;
+  color: var(--text-muted); border: 1px dashed var(--control-border);
+}
+/* Más zona para el dedo que lo que se ve. */
+.marker::after { content: ''; position: absolute; inset: -8px -3px; }
+@container (max-width: 150px) {
+  .markers { gap: 2px; }
+  .marker { width: 24px; border-radius: 8px; }
+  .marker::after { inset: -8px -1px; }
+}
+.marker[aria-pressed='true'] { background: #E8C35A; color: #2B2003; border: 0; }

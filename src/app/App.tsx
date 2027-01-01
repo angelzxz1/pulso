@@ -4,7 +4,9 @@ import { BrowserRouter, Navigate, Outlet, Route, Routes, useLocation, useNavigat
 import { Menu } from '../screens/Menu';
 import { NewGame } from '../screens/NewGame';
 import { PlayerPanel } from '../screens/PlayerPanel';
+import { Records } from '../screens/Records';
 import { Table } from '../screens/Table';
+import { ClockAlerts } from '../components/ClockAlerts';
 import { useKeepAwake } from '../state/hooks';
 import { runBackHandler } from '../state/back';
 import { isNative, lockOrientation } from '../state/platform';
@@ -15,7 +17,12 @@ function GameLayout() {
   useKeepAwake();
   const hasGame = useApp((s) => !!s.game);
   if (!hasGame) return <Navigate to="/nueva" replace />;
-  return <Outlet />;
+  return (
+    <>
+      <ClockAlerts />
+      <Outlet />
+    </>
+  );
 }
 
 function Home() {
@@ -40,12 +47,22 @@ function HardwareBack() {
       if (runBackHandler()) return;
       const { pathname, hasGame } = where.current;
       if (hasGame && pathname !== '/mesa') nav('/mesa', { replace: true });
+      else if (pathname === '/partidas') nav('/nueva', { replace: true });
       else CapApp.minimizeApp().catch(() => {});
     });
     return () => {
       sub.then((h) => h.remove());
     };
   }, [nav]);
+  return null;
+}
+
+/** Cada pantalla se abre desde arriba, aunque la anterior estuviera desplazada. */
+function ScrollToTop() {
+  const { pathname } = useLocation();
+  useEffect(() => {
+    window.scrollTo(0, 0);
+  }, [pathname]);
   return null;
 }
 
@@ -63,9 +80,11 @@ export function App() {
   return (
     <BrowserRouter>
       <HardwareBack />
+      <ScrollToTop />
       <Routes>
         <Route path="/" element={<Home />} />
         <Route path="/nueva" element={<NewGame />} />
+        <Route path="/partidas" element={<Records />} />
         <Route element={<GameLayout />}>
           <Route path="/mesa" element={<Table />} />
           <Route path="/jugador/:id" element={<PlayerPanel />} />

@@ -1,0 +1,8 @@
+.options { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.option {
+  display: flex; align-items: center; gap: 10px; min-height: 48px; padding: 0 14px; border-radius: 12px; min-width: 0;
+  background: var(--control); border: 2px solid transparent; color: var(--text); font-size: 14px; font-weight: 600; text-align: left;
+}
+.option[aria-checked='true'] { border-color: var(--text-strong); color: var(--text-strong); }
+.dot { width: 10px; height: 10px; border-radius: 50%; flex: none; }
+.name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

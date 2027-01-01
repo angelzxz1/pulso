@@ -1,11 +1,13 @@
 import { useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { BackHeader, ConfirmSheet, Pills, Segmented, Sheet, Stepper, controls as c } from '../components/Controls';
-import { GripIcon } from '../components/Icons';
+import { AlertSwitches } from '../components/ClockAlerts';
+import { FinishSheet } from '../components/FinishSheet';
+import { BackHeader, Pills, Segmented, Sheet, Stepper, controls as c } from '../components/Controls';
+import { ChevronRight, GripIcon } from '../components/Icons';
 import { LayoutPicker } from '../components/LayoutPicker';
 import { hasLayoutChoice } from '../logic/layout';
 import type { SeatConfig } from '../logic/game';
-import { PLAYER_COLORS, type ClockMode, type GameSettings } from '../logic/types';
+import { COLOR_NAMES, PLAYER_COLORS, type ClockMode, type GameSettings } from '../logic/types';
 import { useIsTablet } from '../state/hooks';
 import { useApp } from '../state/store';
 import s from './NewGame.module.css';
@@ -16,20 +18,15 @@ const HELP: Record<ClockMode, string> = {
   none: 'Solo se mide cuánto dura la partida.',
 };
 
-const COLOR_NAMES: Record<string, string> = {
-  '#5B8CFF': 'Azul', '#F0A23B': 'Ámbar', '#3CC4A0': 'Verde', '#E36D9A': 'Rosa', '#A98BFA': 'Violeta', '#D9CB5B': 'Amarillo',
-};
-
 export function NewGame() {
   const nav = useNavigate();
-  const { settings, seats, game, layout, setSettings, setSeats, setLayout, startGame, endGame } = useApp();
+  const { settings, seats, game, layout, setSettings, setSeats, setLayout, startGame } = useApp();
   const tablet = useIsTablet();
   const [editing, setEditing] = useState<number | null>(null);
   const [confirm, setConfirm] = useState(false);
   const n = settings.playerCount;
 
   const start = () => {
-    endGame();
     startGame();
     nav('/mesa', { replace: true });
   };
@@ -71,6 +68,12 @@ export function NewGame() {
         />
         <p className={s.help}>{HELP[settings.clockMode]}</p>
         <TimeSteppers settings={settings} set={setSettings} />
+        {settings.clockMode !== 'none' && (
+          <>
+            <p className={s.help}>Avisar al quedar 1 minuto y al llegar a 0:</p>
+            <AlertSwitches />
+          </>
+        )}
       </section>
 
       {hasLayoutChoice(n, tablet) && (
@@ -84,6 +87,11 @@ export function NewGame() {
         <h2 className="section-label">Orden de juego</h2>
         <SeatList seats={seats.slice(0, n)} onMove={move} onEdit={setEditing} />
       </section>
+
+      <button className={s.records} onClick={() => nav('/partidas')}>
+        <span>Partidas guardadas</span>
+        <ChevronRight />
+      </button>
 
       <div className={s.spacer} />
       <div className={s.startBar}>
@@ -102,8 +110,16 @@ export function NewGame() {
           }}
         />
       )}
-      {confirm && (
-        <ConfirmSheet title="¿Terminar la partida actual?" confirmLabel="Terminar" onClose={() => setConfirm(false)} onConfirm={start} />
+      {confirm && game && (
+        <FinishSheet
+          game={game}
+          title="¿Terminar la partida actual?"
+          saveLabel="Guardar y empezar otra"
+          closeLabel="Cancelar"
+          onSaved={start}
+          onClose={() => setConfirm(false)}
+          discard={{ label: 'Empezar sin guardar', onClick: start }}
+        />
       )}
     </main>
   );
@@ -214,7 +230,10 @@ function EditSeat(props: {
     const next = props.seats.map((x) => ({ ...x }));
     // Si el color lo tenía un asiento no usado, se intercambian para que nunca se repitan.
     const other = next.findIndex((x, i) => i !== props.index && x.color === color);
-    if (other >= 0) next[other].color = seat.color;
+    if (other >= 0) {
+      if (next[other].name === COLOR_NAMES[color]) next[other].name = COLOR_NAMES[seat.color];
+      next[other].color = seat.color;
+    }
     next[props.index] = { name: name.trim(), color };
     props.onSave(next);
   };
@@ -239,7 +258,11 @@ function EditSeat(props: {
                 disabled={takenByActive.has(col)}
                 className={s.swatch}
                 style={{ background: col }}
-                onClick={() => setColor(col)}
+                onClick={() => {
+                  // Sin nombre propio, el nombre sigue al color.
+                  if (name === COLOR_NAMES[color]) setName(COLOR_NAMES[col]);
+                  setColor(col);
+                }}
               />
             ))}
           </div>

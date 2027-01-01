@@ -46,21 +46,27 @@ RELOJ POR JUGADOR
 • Toca tu cuadro para que corra tu reloj; tócalo otra vez para pausarlo. Al tocar el cuadro de otro jugador, el reloj pasa a él.
 • Banco de tiempo por jugador, tiempo por turno o sin reloj.
 • El borde del cuadro se enciende mientras corre su reloj.
-• Aviso en rojo y vibración cuando se acaba el tiempo.
+• Aviso en rojo, con vibración y sonido opcionales, al quedar 1 minuto y cuando se acaba el tiempo.
+• Cuenta de turnos y rondas.
 
 VIDA Y CONTADORES
-• Vida grande y fácil de leer. Un toque suma o resta 1; mantener presionado, de 10 en 10.
+• Vida grande y fácil de leer, con tres tamaños. Un toque suma o resta 1; mantener presionado, de 10 en 10.
 • Junto a la vida se ve cuánto sumaste o restaste, y desaparece a los pocos segundos.
-• Cada jugador con su color, y dos distribuciones: a los lados o arriba y abajo.
+• 12 colores para distinguir a cada jugador, y dos distribuciones: a los lados o arriba y abajo.
 • Veneno, energía, experiencia e impuesto de comandante.
 • Maná flotante por color.
 • Daño de comandante por rival, que también puede restar vida.
 • Tokens con nombre, descripción y cantidad.
+• Deshacer el último cambio e historial de vida de cada jugador.
+• Monarca e iniciativa, que se pasan con un toque.
+• Los jugadores eliminados se apagan y su reloj deja de contar.
 
 PARA TODA LA MESA
 • De 2 a 6 jugadores, con distribución pensada para cada cantidad.
 • Diseño para teléfono y para tablet en horizontal.
-• Dados: moneda, d4, d6, d8, d10, d12, d20 y d100.
+• Dados en 3D: moneda, d4, d6, d8, d10, d12, d20 y d100, hasta 6 a la vez y con la suma. También sacudiendo el teléfono.
+• Sorteo de quién empieza.
+• Partidas guardadas en tu dispositivo: quién ganó, cuánto duró y el tiempo de cada uno.
 
 SIMPLE Y PRIVADA
 • Funciona sin internet.

@@ -1,13 +1,17 @@
 import { useState } from 'react';
 import { Navigate, useParams } from 'react-router-dom';
+import { MARKER_ICONS, MARKERS } from '../components/Markers';
+import { UndoButton } from '../components/UndoButton';
 import { BackHeader, Sheet, Switch, controls as c } from '../components/Controls';
 import {
   COMMANDER_ALERT, COMMANDER_DAMAGE_MAX, POISON_ALERT, POISON_MAX, addToken, adjustCommanderDamage, adjustCounter,
-  adjustMana, adjustToken, clearMana, editToken, manaTotal, removeToken, setLinkCommanderDamage, tokensTotal,
+  adjustMana, adjustToken, clearMana, editToken, isOut, manaTotal, removeToken, setLinkCommanderDamage, setOut, tokensTotal,
   type CounterKind,
 } from '../logic/counters';
+import { formatDuration } from '../logic/clock';
+import { signed } from '../logic/history';
 import { tintedBackground } from '../logic/color';
-import { MANA_COLORS, type ManaColor, type Player, type TokenType } from '../logic/types';
+import { MANA_COLORS, type LifeChange, type ManaColor, type Marker, type Player, type TokenType } from '../logic/types';
 import { useLifeDelta } from '../state/hooks';
 import { useApp, usePlayer } from '../state/store';
 import s from './PlayerPanel.module.css';
@@ -42,6 +46,11 @@ export function PlayerPanel() {
   const { id } = useParams();
   const player = usePlayer(id);
   const players = useApp((st) => st.game?.players ?? []);
+  const holder: Record<Marker, string | null> = {
+    monarch: useApp((st) => st.game?.monarch ?? null),
+    initiative: useApp((st) => st.game?.initiative ?? null),
+  };
+  const setMarker = useApp((st) => st.setMarker);
   const update = useApp((st) => st.updatePlayer);
   const [sheet, setSheet] = useState<TokenSheet>(null);
   const delta = useLifeDelta(player?.life ?? 0);
@@ -69,6 +78,7 @@ export function PlayerPanel() {
             {player.life}
           </span>
         </span>
+        <UndoButton align="right" />
       </BackHeader>
 
       <section className={s.section} aria-labelledby="h-cmd">
@@ -175,6 +185,24 @@ export function PlayerPanel() {
         </div>
       </section>
 
+      <section className={s.section} aria-labelledby="h-state">
+        <h2 id="h-state" className="section-label">Estado</h2>
+        <div className={s.grid2}>
+          {MARKERS.map((m) => {
+            const Icon = MARKER_ICONS[m];
+            const has = holder[m] === player.id;
+            return (
+              <button key={m} className={s.markBtn} aria-pressed={has} onClick={() => setMarker(m, has ? null : player.id)}>
+                <Icon /> {m === 'monarch' ? 'Monarca' : 'Iniciativa'}
+              </button>
+            );
+          })}
+        </div>
+        <Switch label="Eliminado de la partida" checked={isOut(player)} onChange={(out) => up((p) => setOut(p, out))} />
+      </section>
+
+      <LifeLog log={player.log} players={players} />
+
       {sheet && (
         <TokenEditor
           initial={sheet.mode === 'edit' ? sheet.token : undefined}
@@ -188,6 +216,41 @@ export function PlayerPanel() {
         />
       )}
     </main>
+  );
+}
+
+const LOG_SHORT = 6;
+
+/** Historial de vida, del cambio más reciente al más viejo. */
+function LifeLog({ log, players }: { log: LifeChange[]; players: Player[] }) {
+  const [all, setAll] = useState(false);
+  const rows = [...log].reverse();
+  const shown = all ? rows : rows.slice(0, LOG_SHORT);
+  return (
+    <section className={s.section} aria-labelledby="h-log">
+      <h2 id="h-log" className="section-label">Historial de vida</h2>
+      {rows.length === 0 && <p className={s.logEmpty}>La vida no ha cambiado todavía.</p>}
+      {rows.length > 0 && (
+        <ol className={s.log}>
+          {shown.map((e) => {
+            const by = players.find((p) => p.id === e.by);
+            return (
+              <li key={`${e.at}-${e.from}`} className={s.logRow}>
+                <span className={`${s.logLife} num`}>{e.from} → {e.to}</span>
+                <span className={`${s.logDelta} num ${e.to > e.from ? s.deltaUp : s.deltaDown}`}>{signed(e.to - e.from)}</span>
+                <span className={s.logBy}>
+                  {by && <><span className={s.dot} style={{ background: by.color }} /> <span className={s.cmdName}>{by.name}</span></>}
+                </span>
+                <span className={`${s.logWhen} num`}>R{e.round} · {formatDuration(e.elapsedMs)}</span>
+              </li>
+            );
+          })}
+        </ol>
+      )}
+      {rows.length > LOG_SHORT && (
+        <button className={c.secondary} onClick={() => setAll(!all)}>{all ? 'Ver menos' : `Ver los ${rows.length} cambios`}</button>
+      )}
+    </section>
   );
 }
 

@@ -141,7 +141,7 @@ function makeCoin(): Body {
   group.add(rimMesh);
   const disc = (label: string, back: boolean) => {
     const m = new Mesh(new CircleGeometry(r, 64), new MeshStandardMaterial({
-      map: faceTexture(label, r * 0.9, r, GOLD, GOLD_INK), roughness: 0.4, metalness: 0.3,
+      map: faceTexture(label, r * 0.9, r, GOLD, GOLD_INK), roughness: 0.75, metalness: 0.1,
     }));
     m.castShadow = true;
     if (back) m.rotateX(Math.PI);
@@ -177,7 +177,7 @@ export class DiceStage {
   private renderer: WebGLRenderer;
   private scene = new Scene();
   private camera = new PerspectiveCamera(32, 1, 0.1, 50);
-  private cache = new Map<Kind | 'coin', Body>();
+  private cache = new Map<string, Body>();
   private actors: Actor[] = [];
   private raf = 0;
   private resize: ResizeObserver;
@@ -228,32 +228,51 @@ export class DiceStage {
     return Math.tan((this.camera.fov * Math.PI) / 360) * this.camera.position.length() * this.camera.aspect;
   }
 
-  private body(k: Kind | 'coin'): Body {
-    let b = this.cache.get(k);
+  /** `copy`: con varios dados iguales, cada uno es una copia que comparte geometría y materiales. */
+  private body(k: Kind | 'coin', copy = 0): Body {
+    const key = `${k}:${copy}`;
+    let b = this.cache.get(key);
     if (!b) {
-      b = k === 'coin' ? makeCoin() : makeDie(k);
-      this.cache.set(k, b);
+      if (copy > 0) {
+        const first = this.body(k);
+        b = { ...first, object: first.object.clone() };
+      } else b = k === 'coin' ? makeCoin() : makeDie(k);
+      this.cache.set(key, b);
     }
     return b;
   }
 
   /** Qué piezas se ven y con qué resultado cada una (el d100 son dos d10). */
-  private parts(kind: DieKind, result: string | null): { k: Kind | 'coin'; label: string | null }[] {
-    if (kind === 'Moneda') return [{ k: 'coin', label: result }];
+  private parts(kind: DieKind, result: string | undefined): { k: Kind | 'coin'; label: string | null }[] {
+    if (kind === 'Moneda') return [{ k: 'coin', label: result ?? null }];
     if (kind === 'd100') {
       const v = result ? splitPercentile(Number(result)) : null;
       return [{ k: 'd100', label: v?.tens ?? null }, { k: 'd100u', label: v?.units ?? null }];
     }
-    return [{ k: kind, label: result }];
+    return [{ k: kind, label: result ?? null }];
   }
 
-  private place(kind: DieKind, result: string | null) {
+  private place(kind: DieKind, faces: string[]) {
     this.scene.remove(...this.actors.map((a) => a.body.object));
-    const parts = this.parts(kind, result);
+    const dice = Math.max(1, faces.length);
+    const each = kind === 'd100' ? 2 : 1;
+    const parts = Array.from({ length: dice }, (_, i) => this.parts(kind, faces[i])).flat();
+    // Hasta 3 dados (o 2 d100) en una fila; más, en dos. Se achican hasta que quepan a lo ancho.
+    const rows = dice * each > (each === 2 ? 4 : 3) ? 2 : 1;
+    const perRow = Math.ceil(dice / rows) * each;
+    const base = kind === 'Moneda' ? 1 : parts.length > 1 ? 0.95 : 1.15;
+    const scale = Math.min(base, rows === 2 ? 0.72 : base, (this.halfWidth() * 2 * 0.9) / (perRow * 2.7));
+    const step = 2.7 * scale;
+    const used = new Map<string, number>();
     this.actors = parts.map(({ k, label }, i) => {
-      const body = this.body(k);
-      const scale = k === 'coin' ? 1 : parts.length > 1 ? 0.95 : 1.15;
-      const to = new Vector3((i - (parts.length - 1) / 2) * 2.7, 0, body.height * scale);
+      const copy = used.get(k) ?? 0;
+      used.set(k, copy + 1);
+      const body = this.body(k, copy);
+      const row = Math.floor(i / perRow);
+      const inRow = Math.min(perRow, parts.length - row * perRow);
+      const x = ((i % perRow) - (inRow - 1) / 2) * step;
+      const y = rows === 2 ? (0.5 - row) * 2.9 * scale : 0;
+      const to = new Vector3(x, y, body.height * scale);
       // Un pequeño giro sobre la mesa para que no quede perfectamente alineado.
       const yaw = k === 'd4' ? rand(-0.15, 0.15) : rand(-0.35, 0.35);
       const final = body.rest(label ?? '').premultiply(new Quaternion().setFromAxisAngle(Z, yaw));
@@ -266,19 +285,19 @@ export class DiceStage {
   }
 
   /** Muestra el último resultado, quieto. */
-  show(kind: DieKind, result: string | null) {
+  show(kind: DieKind, faces: string[]) {
     cancelAnimationFrame(this.raf);
-    this.place(kind, result);
+    this.place(kind, faces);
     this.render();
   }
 
   /**
-   * Lanza y resuelve cuando la pieza queda quieta mostrando `result`.
+   * Lanza y resuelve cuando la pieza queda quieta mostrando `faces` (una cara por dado).
    * `calm`: tirada corta, sin rebotes ni grandes giros (para "reducir movimiento").
    */
-  roll(kind: DieKind, result: string, calm = false): Promise<void> {
+  roll(kind: DieKind, faces: string[], calm = false): Promise<void> {
     cancelAnimationFrame(this.raf);
-    this.place(kind, result);
+    this.place(kind, faces);
     const coin = kind === 'Moneda';
     const half = this.halfWidth();
     const side = Math.random() < 0.5 ? -1 : 1;
@@ -290,7 +309,7 @@ export class DiceStage {
         // Entra rodando desde un costado (o, con calma, desde muy cerca).
         a.from = calm
           ? a.to.clone().add(new Vector3(side * 1.1, rand(-0.4, 0.4), 0))
-          : new Vector3(side * (half + 1.6 + i * 0.8), rand(-1.4, 1.4), a.to.z);
+          : new Vector3(side * (half + 1.6 + i * 0.5), a.to.y + rand(-1.4, 1.4), a.to.z);
         const dir = a.to.clone().sub(a.from).setZ(0).normalize();
         // Rodar sobre la mesa: el eje es perpendicular a la dirección y a la normal de la mesa.
         const wobble = calm ? 0 : 0.3;

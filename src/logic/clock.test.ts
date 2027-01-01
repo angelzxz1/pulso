@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { elapsedNow, formatClock, formatDuration, isPaused, playerClockNow, settle, tapClock, barFraction } from './clock';
+import { crossedAlert, elapsedNow, formatClock, formatDuration, isPaused, playerClockNow, settle, tapClock, barFraction } from './clock';
 import { createGame } from './game';
 import { DEFAULT_SETTINGS, type GameSettings } from './types';
 
@@ -116,5 +116,16 @@ describe('formato', () => {
     expect(barFraction(-1, 100)).toBe(0);
     expect(barFraction(50, 100)).toBe(0.5);
     expect(barFraction(150, 100)).toBe(1);
+  });
+});
+
+describe('avisos', () => {
+  it('una vez al quedar 1 minuto y otra al llegar a 0', () => {
+    expect(crossedAlert(60_100, 59_900)).toBe('minute');
+    expect(crossedAlert(59_900, 59_600)).toBeNull();
+    expect(crossedAlert(60_000, 59_900)).toBeNull();
+    expect(crossedAlert(100, -150)).toBe('zero');
+    expect(crossedAlert(-150, -400)).toBeNull();
+    expect(crossedAlert(120_000, -5)).toBe('zero');
   });
 });

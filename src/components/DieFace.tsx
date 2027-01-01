@@ -15,14 +15,14 @@ const SHAPES: Record<DieKind, string | null> = {
 /** Posición vertical del número (fracción del alto). */
 const TEXT_Y: Partial<Record<DieKind, number>> = { d4: 0.6, d10: 0.46, d100: 0.46 };
 
-export function DieFace({ kind, value, color, textClass }: { kind: DieKind; value: string; color: string; textClass?: string }) {
+export function DieFace({ kind, value, color, textClass, size = 120 }: { size?: number; kind: DieKind; value: string; color: string; textClass?: string }) {
   const shape = SHAPES[kind];
   const fontPx = kind === 'Moneda' ? 26 : kind === 'd100' ? 34 : 42;
   // El SVG mide 120 px y su viewBox 100: se convierte el tamaño en px a unidades del viewBox.
   const fontUnits = (fontPx * 100) / 120;
   const y = (TEXT_Y[kind] ?? 0.5) * 100;
   return (
-    <svg viewBox="0 0 100 100" width="120" height="120" aria-hidden="true">
+    <svg viewBox="0 0 100 100" width={size} height={size} aria-hidden="true">
       {shape ? (
         <polygon points={shape} fill="#22262E" stroke="#C9CDD4" strokeWidth="3" strokeLinejoin="round" />
       ) : (

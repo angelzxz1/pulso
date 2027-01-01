@@ -7,6 +7,17 @@ export interface SeatConfig {
   color: string;
 }
 
+/** Lo que se agregó en la versión 2 de los datos guardados, con su valor inicial. */
+const NEW_GAME_STATE = {
+  monarch: null, initiative: null, starterId: null, firstPlayerId: null, turnPlayerId: null,
+  turn: 0, round: 1, endDismissed: false,
+} satisfies Partial<Game>;
+
+/** Completa una partida guardada por una versión anterior. */
+export function upgradeGame(g: Game): Game {
+  return { ...NEW_GAME_STATE, ...g, players: g.players.map((p) => ({ ...p, usedMs: p.usedMs ?? 0, log: p.log ?? [] })) };
+}
+
 export function createPlayer(seat: number, cfg: SeatConfig, s: GameSettings): Player {
   return {
     id: newId(),
@@ -23,6 +34,8 @@ export function createPlayer(seat: number, cfg: SeatConfig, s: GameSettings): Pl
     linkCommanderDamageToLife: true,
     tokens: [],
     clockMs: totalClockMs(s),
+    usedMs: 0,
+    log: [],
   };
 }
 
@@ -40,5 +53,6 @@ export function createGame(settings: GameSettings, seats: SeatConfig[], now: num
     lastRunningPlayerId: null,
     elapsedMs: 0,
     startedAt: now,
+    ...NEW_GAME_STATE,
   };
 }
