@@ -1,0 +1,14 @@
+[
+  {
+    "relation": [
+      "delegate_permission/common.handle_all_urls"
+    ],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "com.angelzxz1.pulso",
+      "sha256_cert_fingerprints": [
+        "08:AF:07:C7:B4:5D:85:FD:15:66:ED:BF:9B:B5:91:4C:1C:E1:9A:3B:FB:5B:DC:B9:84:BD:2D:3D:B4:9B:3B:B1"
+      ]
+    }
+  }
+]

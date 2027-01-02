@@ -91,3 +91,7 @@
 .locked { justify-content: center; }
 .wide { width: 100%; margin-top: 10px; }
 .help a { color: inherit; text-decoration: underline; }
+.rowBtn { width: 100%; min-height: 44px; margin: -10px 0; text-align: left; font: inherit; color: inherit; overflow-wrap: anywhere; text-decoration: underline; text-decoration-color: var(--control-border); text-underline-offset: 4px; }
+.check { width: 20px; height: 20px; border-radius: 6px; border: 2px solid var(--bar-idle); flex: none; display: grid; place-items: center; }
+[aria-checked='true'] > .check { background: var(--selected-bg); border-color: var(--selected-bg); }
+[aria-checked='true'] > .check::after { content: '✓'; color: var(--selected-fg); font-size: 13px; font-weight: 700; line-height: 1; }

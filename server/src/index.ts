@@ -1,10 +1,15 @@
 import { DurableObject } from 'cloudflare:workers';
 import { applyMessage, expire, heldTable, isTournament, openTable, savedGameOk, seatOf, type ClientMsg, type LiveError, type Room, type Sender } from '../../src/logic/live';
+import {
+  OWNER_LENGTH, HELPER_LENGTH, applyLeague, isNewLeague, leagueStandings, publicLeague, renameInLeague,
+  type League, type LeagueError, type LeagueOp, type LeagueRole, type LeagueRoom as LeagueData, type LeagueView,
+} from '../../src/logic/league';
 import { renamePlayer, type Tournament } from '../../src/logic/tournament';
 import { adminPage } from './admin';
 
 interface Env {
   ROOMS: DurableObjectNamespace<TournamentRoom>;
+  LEAGUES: DurableObjectNamespace<LeagueRoom>;
   CREATE_LIMIT: RateLimit;
   LOOK_LIMIT: RateLimit;
   LOGIN_LIMIT: RateLimit;
@@ -24,7 +29,7 @@ const MAX_BYTES = 1_000_000;
 const ONLINE_MS = 75_000;
 
 // Sin cookies ni sesiones: cada conexión se identifica con su clave, así que cualquier origen puede llamar.
-const CORS = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Methods': 'GET, POST', 'Access-Control-Allow-Headers': 'Content-Type' };
+const CORS = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Methods': 'GET, POST, PATCH, DELETE', 'Access-Control-Allow-Headers': 'Content-Type, Authorization', 'Access-Control-Max-Age': '86400' };
 const reply = (status: number, body: object) => Response.json(body, { status, headers: CORS });
 
 async function sha256(text: string): Promise<string> {
@@ -48,7 +53,9 @@ async function admin(req: Request, url: URL, env: Env): Promise<Response> {
   if (env.ADMIN_KEY.length < MIN_ADMIN_KEY) return answer(503, { error: 'shortkey' });
   const id = m[1];
   if (!id) return answer(200, { ok: true });
-  const room = env.ROOMS.get(env.ROOMS.idFromName(id));
+  // El mismo buscador sirve para torneos y ligas.
+  const tournament = env.ROOMS.get(env.ROOMS.idFromName(id));
+  const room = (await tournament.adminView()) ? tournament : env.LEAGUES.get(env.LEAGUES.idFromName(id));
   if (req.method === 'DELETE') return (await room.erase()) ? answer(200, { ok: true }) : answer(404, { error: 'notfound' });
   if (req.method === 'POST') {
     const body = (await req.json().catch(() => null)) as { action?: unknown; playerId?: unknown } | null;
@@ -58,10 +65,51 @@ async function admin(req: Request, url: URL, env: Env): Promise<Response> {
   return found ? answer(200, found) : answer(404, { error: 'notfound' });
 }
 
+const LEAGUE_STATUS: Record<LeagueError, number> = {
+  notfound: 404, hidden: 403, key: 403, invalid: 400, taken: 409, ended: 409, clash: 409, full: 413, busy: 429, offline: 503,
+};
+
+/**
+ * Ligas: GET la muestra, POST la crea, PATCH aplica un cambio y DELETE la borra.
+ * La clave va en `Authorization: Bearer <clave> <teléfono>`; sin ella solo se ve lo público.
+ */
+async function league(req: Request, id: string, env: Env): Promise<Response> {
+  if (req.method === 'OPTIONS') return new Response(null, { headers: CORS });
+  const ip = req.headers.get('CF-Connecting-IP') ?? '';
+  const limit = req.method === 'POST' ? env.CREATE_LIMIT : env.LOOK_LIMIT;
+  if (!(await limit.limit({ key: ip })).success) return reply(429, { error: 'busy' });
+  const room = env.LEAGUES.get(env.LEAGUES.idFromName(id));
+  const answer = (r: LeagueView | LeagueError) => (typeof r === 'string' ? reply(LEAGUE_STATUS[r], { error: r }) : reply(200, r));
+  const [, key = '', token = ''] = (req.headers.get('Authorization') ?? '').split(' ');
+  const keys = async () => ({ keyHash: await sha256(key), key, token: await sha256(token) });
+  if (req.method === 'GET') return answer(await room.look(key ? await keys() : null));
+  if (key.length < HELPER_LENGTH || token.length < 20) return reply(403, { error: 'key' });
+  if (req.method === 'DELETE') {
+    const error = await room.eraseAs(await keys());
+    return error ? reply(LEAGUE_STATUS[error], { error }) : reply(200, { ok: true });
+  }
+  if (req.method !== 'POST' && req.method !== 'PATCH') return reply(405, { error: 'invalid' });
+  const text = await req.text();
+  if (text.length > MAX_LEAGUE) return reply(413, { error: 'full' });
+  let body: unknown;
+  try {
+    body = JSON.parse(text);
+  } catch {
+    body = null;
+  }
+  if (!body || typeof body !== 'object') return reply(400, { error: 'invalid' });
+  if (req.method === 'PATCH') return answer(await room.change(await keys(), body as LeagueOp));
+  const { doc, helperKey } = body as { doc?: unknown; helperKey?: unknown };
+  if (key.length !== OWNER_LENGTH || typeof helperKey !== 'string' || helperKey.length !== HELPER_LENGTH || !isNewLeague(doc) || doc.id !== id) return reply(400, { error: 'invalid' });
+  return answer(await room.create(doc, await keys(), helperKey));
+}
+
 export default {
   async fetch(req, env): Promise<Response> {
     const url = new URL(req.url);
     if (url.hostname === 'admin.pulsotracker.com') return admin(req, url, env);
+    const l = /^\/l\/([2-9A-HJKMNP-Z]{8})$/.exec(url.pathname);
+    if (l) return league(req, l[1], env);
     const m = /^\/t\/([2-9A-HJKMNP-Z]{8})(\/ws)?$/.exec(url.pathname);
     if (!m) return reply(404, { error: 'notfound' });
     const [, id, ws] = m;
@@ -94,6 +142,112 @@ export default {
     return created ? reply(200, { ok: true }) : reply(409, { error: 'taken' });
   },
 } satisfies ExportedHandler<Env>;
+
+/** Tamaño máximo de una liga guardada. */
+const MAX_LEAGUE = 900_000;
+
+type Keys = { keyHash: string; key: string; token: string };
+
+/** Una liga. No hay conexiones abiertas: la app pregunta cuando hace falta. */
+export class LeagueRoom extends DurableObject<Env> {
+  private room: LeagueData | null = null;
+
+  constructor(ctx: DurableObjectState, env: Env) {
+    super(ctx, env);
+    void ctx.blockConcurrencyWhile(async () => {
+      this.room = (await ctx.storage.get<LeagueData>('league')) ?? null;
+    });
+  }
+
+  private role(k: Keys | null): LeagueRole | null {
+    if (!k || !this.room) return null;
+    return k.keyHash === this.room.ownerHash ? 'owner' : k.key === this.room.helperKey ? 'helper' : null;
+  }
+
+  private view(role: LeagueRole | null, token = ''): LeagueView {
+    const { doc, hidden, helperKey, by } = this.room!;
+    return {
+      league: role === 'owner' ? doc : publicLeague(doc), role, hidden, helperKey: role === 'owner' ? helperKey : null,
+      mine: role ? Object.keys(by).filter((id) => by[id] === token) : [],
+    };
+  }
+
+  /** Repetir la creación con la misma clave no cambia nada: la respuesta anterior pudo perderse. */
+  create(doc: League, k: Keys, helperKey: string): LeagueView | LeagueError {
+    if (this.room) return this.room.ownerHash === k.keyHash ? this.view('owner', k.token) : 'taken';
+    this.save({ doc, ownerHash: k.keyHash, helperKey, hidden: false, by: {} });
+    return this.view('owner', k.token);
+  }
+
+  look(k: Keys | null): LeagueView | LeagueError {
+    if (!this.room) return 'notfound';
+    const role = this.role(k);
+    if (k && !role) return 'key';
+    return this.room.hidden && !role ? 'hidden' : this.view(role, k?.token);
+  }
+
+  change(k: Keys, op: LeagueOp): LeagueView | LeagueError {
+    if (!this.room) return 'notfound';
+    const role = this.role(k);
+    if (!role) return 'key';
+    const next = applyLeague(this.room, { role, token: k.token }, op, Date.now());
+    if ('error' in next) return next.error;
+    if (next !== this.room) {
+      if (JSON.stringify(next).length > MAX_LEAGUE) return 'full';
+      this.save(next);
+    }
+    return this.view(role, k.token);
+  }
+
+  async eraseAs(k: Keys): Promise<LeagueError | null> {
+    if (!this.room) return 'notfound';
+    if (this.role(k) !== 'owner') return 'key';
+    await this.erase();
+    return null;
+  }
+
+  async erase(): Promise<boolean> {
+    if (!this.room) return false;
+    this.room = null;
+    await this.ctx.storage.deleteAlarm();
+    await this.ctx.storage.deleteAll();
+    return true;
+  }
+
+  /** Una liga sin ningún torneo se borra a los 90 días; con torneos se conserva, como los resultados. */
+  async alarm(): Promise<void> {
+    if (this.room && !this.room.doc.entries.length) await this.erase();
+  }
+
+  private save(room: LeagueData): void {
+    this.room = room;
+    void this.ctx.storage.put('league', room);
+    if (!room.doc.entries.length) void this.ctx.storage.setAlarm(Date.now() + (Number(this.env.RETENTION_MS) || RETENTION_MS));
+  }
+
+  adminView() {
+    if (!this.room) return null;
+    const { doc, hidden } = this.room;
+    const touchedAt = Math.max(doc.createdAt, doc.endedAt ?? 0, ...doc.entries.map((e) => e.at));
+    return {
+      id: doc.id, name: doc.name, createdAt: doc.createdAt, touchedAt, hidden, league: true,
+      state: `liga con ${doc.entries.length} torneos, ${doc.endedAt ? 'terminada' : 'en juego'}`,
+      players: leagueStandings(doc).map(({ key, name }) => ({ id: key, name })),
+    };
+  }
+
+  adminChange(action: string, playerId: string): void {
+    const { room } = this;
+    if (!room) return;
+    if (action === 'hide' || action === 'show') return this.save({ ...room, hidden: action === 'hide' });
+    const names = new Set(leagueStandings(room.doc).map((x) => x.key));
+    if (action !== 'anonymize' || !names.has(playerId)) return;
+    let n = 1;
+    while (names.has(`jugador ${n}`)) n++;
+    const doc = renameInLeague(room.doc, playerId, `Jugador ${n}`, true);
+    if (!('error' in doc)) this.save({ ...room, doc });
+  }
+}
 
 /** Lo que se recuerda de cada conexión mientras la sala duerme. */
 type Who = { from: Sender | null; at: number };

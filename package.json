@@ -1,7 +1,7 @@
 {
   "name": "pulso",
   "private": true,
-  "version": "1.5.0",
+  "version": "1.6.0",
   "type": "module",
   "scripts": {
     "dev": "vite",
@@ -26,6 +26,7 @@
     "@capacitor/share": "^9.0.3",
     "@fontsource/inter": "^5.3.1",
     "@fontsource/space-grotesk": "^5.3.1",
+    "jsqr": "^1.4.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "react-router-dom": "^7.18.7",

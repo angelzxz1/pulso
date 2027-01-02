@@ -1,6 +1,8 @@
 import { useState } from 'react';
 import { Navigate, useNavigate, useParams } from 'react-router-dom';
+import { Choice } from '../components/Choice';
 import { Connect, useLiveView } from '../components/Connect';
+import { LeagueStatus } from '../components/LeagueStatus';
 import { ConfirmSheet, Segmented, Sheet, Stepper, controls as c } from '../components/Controls';
 import { ChevronLeft } from '../components/Icons';
 import { ResultSheet } from '../components/ResultSheet';
@@ -46,6 +48,7 @@ export function TournamentScreen() {
       </header>
       <h1 className={s.h1}>{t.name}</h1>
       <Connect t={t} />
+      <LeagueStatus t={t} />
       {!t.startedAt ? (
         <Setup t={t} update={update} />
       ) : (
@@ -291,20 +294,6 @@ function Rules({ t, update }: { t: Tournament; update: Update }) {
         <p className={s.help}>Las mesas conectadas aplican estas reglas en su reloj. En las demás, el tiempo es informativo.</p>
       </section>
     </>
-  );
-}
-
-function Choice<T extends string>(props: { label: string; value: T; onChange: (v: T) => void; options: { value: T; label: string }[] }) {
-  return (
-    <div className={s.choice} role="radiogroup" aria-label={props.label}>
-      <p className={s.choiceLabel}>{props.label}</p>
-      {props.options.map((o) => (
-        <button key={o.value} role="radio" aria-checked={o.value === props.value} className={s.option} onClick={() => props.onChange(o.value)}>
-          <span className={s.radio} aria-hidden="true" />
-          {o.label}
-        </button>
-      ))}
-    </div>
   );
 }
 

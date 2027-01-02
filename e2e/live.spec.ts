@@ -142,7 +142,8 @@ test('organizar desde otro teléfono con el código privado, y códigos equivoca
   const ctx = await browser.newContext();
   const other = await ctx.newPage();
   await other.goto('/torneos');
-  await other.getByRole('button', { name: 'Entrar con un código' }).click();
+  await other.getByRole('button', { name: 'Leer código QR' }).click();
+  await other.getByRole('button', { name: 'Escribir el código' }).click();
   const field = other.getByLabel('Código del torneo');
   const enter = other.getByRole('button', { name: 'Entrar', exact: true });
   await field.fill('ABC');
@@ -292,7 +293,7 @@ test('resultados por ID: en juego, terminados, ocultos, sin un nombre y borrados
   const guest = await ctx.newPage();
   const search = async () => {
     await guest.goto('/torneos');
-    await guest.getByRole('button', { name: 'Buscar resultados por ID' }).click();
+    await guest.getByRole('button', { name: 'Buscar por ID' }).click();
     await guest.getByLabel('ID del torneo').fill(id.toLowerCase());
     await guest.getByRole('button', { name: 'Buscar', exact: true }).click();
   };

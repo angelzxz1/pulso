@@ -24,7 +24,7 @@ const say = (text, bad) => { $('msg').textContent = text; $('msg').className = b
 const ERRORS = {
   key: 'La contraseña no es correcta.', nokey: 'Todavía no hay una contraseña puesta en el servidor.',
   shortkey: 'La contraseña puesta en el servidor es muy corta: tiene que tener al menos 14 caracteres.',
-  busy: 'Demasiados intentos. Espera un minuto.', notfound: 'No hay ningún torneo con ese ID.',
+  busy: 'Demasiados intentos. Espera un minuto.', notfound: 'No hay ningún torneo ni liga con ese ID.',
 };
 async function call(method, path, body) {
   document.querySelectorAll('button').forEach((b) => { b.disabled = true; });
@@ -46,19 +46,19 @@ function show(t) {
   const day = (ms) => new Date(ms).toLocaleDateString('es', { day: 'numeric', month: 'long', year: 'numeric' });
   $('name').textContent = t.name;
   $('info').textContent = [t.id.slice(0, 4) + '-' + t.id.slice(4), t.state, t.players.length + ' jugadores', 'creado el ' + day(t.createdAt), 'último cambio el ' + day(t.touchedAt)].join(' · ');
-  $('public').textContent = t.hidden ? 'Los resultados están ocultos: nadie puede buscarlos.' : 'Cualquiera con el ID puede buscar los resultados cuando termine.';
+  $('public').textContent = t.hidden ? 'Los resultados están ocultos: nadie puede buscarlos.' : t.league ? 'Cualquiera con el ID puede ver la liga.' : 'Cualquiera con el ID puede buscar los resultados cuando termine.';
   $('hide').textContent = t.hidden ? 'Mostrar los resultados' : 'Ocultar los resultados';
   $('players').replaceChildren(...t.players.map((p, i) => {
     const li = document.createElement('li'), name = document.createElement('span');
     name.textContent = p.name;
     li.append(name);
-    if (p.name !== 'Jugador ' + (i + 1)) {
+    if (t.league ? !/^jugador \\d+$/i.test(p.name) : p.name !== 'Jugador ' + (i + 1)) {
       const b = document.createElement('button');
       b.textContent = 'Quitar nombre';
       b.onclick = async () => {
-        if (!confirm('¿Cambiar "' + p.name + '" por "Jugador ' + (i + 1) + '"? No se puede deshacer.')) return;
+        if (!confirm('¿Cambiar "' + p.name + '" por "Jugador ' + (t.league ? '…' : i + 1) + '"? No se puede deshacer.')) return;
         const r = await call('POST', 't/' + t.id, { action: 'anonymize', playerId: p.id });
-        if (r) { show(r); say('Nombre cambiado.'); }
+        if (r) { show(r); say('Nombre cambiado.' + (r.league ? ' Cámbialo también en sus torneos.' : '')); }
       };
       li.append(b);
     }
@@ -82,8 +82,8 @@ $('hide').onclick = async () => {
   if (r) { show(r); say(r.hidden ? 'Resultados ocultos.' : 'Resultados visibles.'); }
 };
 $('erase').onclick = async () => {
-  if (!confirm('¿Borrar "' + current.name + '" para siempre? Se desconectan todos sus teléfonos. No se puede deshacer.')) return;
-  if (await call('DELETE', 't/' + current.id)) { show(null); $('id').value = ''; say('Torneo borrado.'); }
+  if (!confirm('¿Borrar "' + current.name + '" para siempre?' + (current.league ? ' Los torneos que la forman no se borran.' : ' Se desconectan todos sus teléfonos.') + ' No se puede deshacer.')) return;
+  if (await call('DELETE', 't/' + current.id)) { show(null); $('id').value = ''; say('Borrado.'); }
 };
 `;
 
@@ -106,7 +106,7 @@ export function adminPage(): Response {
   </form>
   <section id="panel" hidden>
     <form id="search">
-      <label>ID del torneo<input id="id" placeholder="K7MQ-2XRD" autocomplete="off" autocapitalize="characters" spellcheck="false"></label>
+      <label>ID del torneo o la liga<input id="id" placeholder="K7MQ-2XRD" autocomplete="off" autocapitalize="characters" spellcheck="false"></label>
       <button class="main">Buscar</button>
     </form>
   </section>
@@ -117,7 +117,7 @@ export function adminPage(): Response {
     <p id="public"></p>
     <button id="hide"></button>
     <ul id="players" aria-label="Jugadores"></ul>
-    <button id="erase" class="danger">Borrar el torneo</button>
+    <button id="erase" class="danger">Borrar para siempre</button>
   </section>
 </main>
 <script nonce="${nonce}">${SCRIPT}</script>

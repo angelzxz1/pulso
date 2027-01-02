@@ -25,7 +25,7 @@ La firma sale de `android/keystore.properties` y `android/pulso-upload.jks`. **L
 |---|---|
 | `icon-512.png` | Ícono de la app (512×512) |
 | `feature-graphic.png` | Gráfico destacado (1024×500). Fuente editable: `feature-graphic.html` |
-| `screenshots/phone-*.png` | Capturas de teléfono (1080×1920), en el orden del nombre |
+| `screenshots/phone-*.png` | Capturas de teléfono (1080×1920), en el orden del nombre. Son 8, el máximo que acepta Google Play |
 | `screenshots/tablet-*.png` | Capturas de tablet de 10" (1920×1200). Sirven también para tablet de 7" |
 
 Para regenerarlos después de cambiar la app: `npm run store:assets`.
@@ -69,9 +69,10 @@ PARA TODA LA MESA
 • Partidas guardadas en tu dispositivo: quién ganó, cuánto duró y el tiempo de cada uno.
 • Torneos de Commander: arma las mesas de cada ronda, suma los puntos y exporta la tabla.
 • Torneos conectados: los jugadores entran con un código QR, cada mesa envía su resultado y la partida puede pasar a otro teléfono. Requiere internet.
+• Ligas: varios torneos en una sola tabla, con las reglas que elijas y una mesa final opcional. Requiere internet.
 
 SIMPLE Y PRIVADA
-• Funciona sin internet, salvo los torneos conectados.
+• Funciona sin internet, salvo los torneos conectados y las ligas.
 • Sin cuentas, sin anuncios y sin rastreadores.
 • La partida se guarda sola: si cierras la app, sigue donde la dejaste.
 • La pantalla no se apaga mientras juegas.
@@ -99,12 +100,12 @@ Pulso es una app independiente. No está afiliada, respaldada ni patrocinada por
 | Clasificación de contenido | Categoría: "Utilidad, productividad, comunicación u otra". Responder **No** a todo (violencia, sexo, lenguaje, drogas, apuestas, interacción entre usuarios, compartir ubicación, compras digitales), con una excepción: si pregunta si los usuarios pueden **interactuar o compartir contenido** entre ellos, responder **Sí** (en un torneo conectado los nombres y resultados los ven otras personas; no hay chat ni mensajes). Puede añadir el aviso "Interacción entre usuarios" |
 | Público objetivo | 13 años o más (marcar solo 13-15, 16-17 y 18+). Elegir menores de 13 activa los requisitos del programa "Familias" |
 | ¿Atrae a niños? | No |
-| Seguridad de los datos | **Sí recopila** (por los torneos conectados). Ver la tabla de abajo |
+| Seguridad de los datos | **Sí recopila** (por los torneos conectados y las ligas). Ver la tabla de abajo |
 | App gubernamental | No |
 | Funciones financieras | Ninguna |
 | Salud | No es una app de salud |
 | App de noticias | No |
-| Permisos sensibles | Ninguno (solo usa Internet y Vibración, que no requieren declaración) |
+| Permisos sensibles | Ninguno requiere declaración. Usa Internet, Vibración y Cámara (esta solo para leer códigos QR; se pide al abrir el lector) |
 
 ### Seguridad de los datos, desde la versión con torneos conectados
 
@@ -115,7 +116,8 @@ Pulso es una app independiente. No está afiliada, respaldada ni patrocinada por
 | ¿Permite crear una cuenta? | No |
 | ¿Se puede pedir que se borren? | Sí. El organizador los borra desde la app; también se puede pedir por la página de contacto de `https://pulsotracker.com/privacidad` |
 | Información personal → **Nombre** | Recopilado, no compartido. No efímero. **Opcional**. Finalidad: funcionalidad de la app |
-| Actividad en la app → **Otro contenido generado por el usuario** | Recopilado, no compartido. No efímero. **Opcional**. Finalidad: funcionalidad de la app (nombre del torneo, partidas y resultados) |
+| Actividad en la app → **Otro contenido generado por el usuario** | Recopilado, no compartido. No efímero. **Opcional**. Finalidad: funcionalidad de la app (nombre del torneo o la liga, partidas y resultados) |
+| Fotos y videos | **No** se recopilan: la imagen de la cámara se analiza en el teléfono y no se guarda ni se envía |
 
 "No compartido" porque Cloudflare actúa como proveedor de servicio y los resultados los publica el propio organizador después de un aviso en la app. Revisa las definiciones vigentes en el formulario antes de enviarlo.
 
@@ -126,6 +128,7 @@ Pulso es una app independiente. No está afiliada, respaldada ni patrocinada por
 3. **Llenar la ficha** (sección 3) y **subir los gráficos** (sección 2).
 4. **Llenar "Contenido de la app"** (sección 4).
 5. **Prueba interna:** sube `app-release.aab`, acepta **Play App Signing** (Google guarda la clave final; la tuya es solo de subida) y agrégate como tester. Instala desde el enlace de prueba y revisa que todo funcione.
+   **Importante, para que los QR abran la app:** en Play Console → Integridad de la app, copia la huella **SHA-256 del certificado de la clave de firma de la app** y agrégala a la lista de `public/.well-known/assetlinks.json` (sin quitar la que ya está). Después, push a `main`. Sin esto, los QR abren la web en quienes instalen desde Google Play.
 6. **Prueba cerrada:** las cuentas personales nuevas tienen que tener al menos 12 testers inscritos durante 14 días seguidos antes de poder pedir acceso a producción. Invita a tu grupo de juego (cuentas de Google). Revisa en Play Console el número exacto vigente.
 7. **Solicitar acceso a producción** desde el Panel, responder el cuestionario sobre la prueba y, cuando lo aprueben, **publicar en producción**.
 

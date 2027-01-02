@@ -18,6 +18,17 @@
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
+            <!-- Los QR de torneos y ligas abren la app. Lo autoriza /.well-known/assetlinks.json en la web. -->
+            <intent-filter android:autoVerify="true">
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="https" />
+                <data android:host="pulsotracker.com" />
+                <data android:pathPrefix="/entrar/" />
+                <data android:pathPrefix="/resultados/" />
+                <data android:pathPrefix="/liga/" />
+            </intent-filter>
         </activity>
 
         <provider
@@ -32,4 +43,8 @@
     <!-- Permissions -->
 
     <uses-permission android:name="android.permission.INTERNET" />
+    <!-- Solo para leer códigos QR; sin cámara se puede escribir el código. -->
+    <uses-permission android:name="android.permission.CAMERA" />
+    <uses-feature android:name="android.hardware.camera" android:required="false" />
+    <uses-feature android:name="android.hardware.camera.autofocus" android:required="false" />
 </manifest>

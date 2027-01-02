@@ -4,12 +4,13 @@ import { Segmented, controls as c } from '../components/Controls';
 import { ChevronLeft } from '../components/Icons';
 import { isId } from '../logic/live';
 import { showId, type Tournament } from '../logic/tournament';
+import { fetchLeague } from '../state/leagues';
 import { findResults, type Results as Found } from '../state/live';
 import { PlayedTables, Standings } from './Tournament';
 import s from './Tournament.module.css';
 
 const MESSAGES: Record<Exclude<Found, Tournament>, string> = {
-  notfound: 'No hay ningún torneo con ese ID.',
+  notfound: 'No hay ningún torneo ni liga con ese ID.',
   hidden: 'El organizador ocultó los resultados de este torneo.',
   playing: 'Este torneo no ha terminado. Los resultados aparecerán aquí cuando termine.',
   offline: 'No hay conexión con el servidor. Vuelve a intentarlo.',
@@ -30,11 +31,17 @@ export function Results() {
     let alive = true;
     setFound(null);
     setText(showId(id));
-    findResults(id).then((result) => alive && setFound({ id, result }));
+    findResults(id).then(async (result) => {
+      // El mismo buscador sirve para las ligas.
+      const league = result === 'notfound' ? await fetchLeague(id) : 'notfound';
+      if (!alive) return;
+      if (typeof league === 'object' || league === 'hidden') nav(`/liga/${id}`, { replace: true });
+      else setFound({ id, result: league === 'offline' || league === 'busy' ? 'offline' : result });
+    });
     return () => {
       alive = false;
     };
-  }, [id, attempt]);
+  }, [id, attempt, nav]);
 
   const result = found?.id === id ? found.result : null;
   const t = typeof result === 'object' ? result : null;
@@ -46,7 +53,7 @@ export function Results() {
           <ChevronLeft /> Torneos
         </button>
       </header>
-      <h1 className={s.h1}>{t?.name ?? 'Resultados de un torneo'}</h1>
+      <h1 className={s.h1}>{t?.name ?? 'Buscar un torneo o una liga'}</h1>
       {t && <p className={s.help}>{date.format(t.startedAt ?? t.createdAt)} · {t.players.length} jugadores · {t.rounds.length} {t.rounds.length === 1 ? 'ronda' : 'rondas'} · {showId(t.id)}</p>}
       {t ? (
         <>
@@ -69,10 +76,10 @@ export function Results() {
           }}
         >
           <label className={c.field}>
-            <span className={c.fieldLabel}>ID del torneo</span>
+            <span className={c.fieldLabel}>ID del torneo o la liga</span>
             <input className={c.input} value={text} onChange={(e) => setText(e.target.value)} placeholder="K7MQ-2XRD" autoCapitalize="characters" autoComplete="off" spellCheck={false} />
           </label>
-          <p className={s.help}>Son 8 letras y números. Lo tiene el organizador y cada jugador lo ve arriba en su torneo.</p>
+          <p className={s.help}>Son 8 letras y números. Lo tiene el organizador y se ve arriba en el torneo o la liga.</p>
           {id && <p className={result ? s.warn : s.help} role={result ? 'alert' : 'status'}>{typeof result === 'string' ? MESSAGES[result] : 'Buscando…'}</p>}
           <button className={c.primary} disabled={!isId(typed) || (!!id && !result)}>Buscar</button>
         </form>

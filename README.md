@@ -11,7 +11,7 @@ La fuente de verdad es [`ESPECIFICACION.md`](ESPECIFICACION.md); las capturas es
 |---|---|
 | Nombre | Pulso |
 | Subtítulo en tiendas | Vida y reloj para tu mesa |
-| Servidor de torneos | `server/`: Cloudflare Worker con una sala (Durable Object) por torneo. Local: `npm install` y `npm run dev` en `server/`. Publicado como Worker `pulso-torneos` en `api.pulsotracker.com` (ver "Servidor de torneos") |
+| Servidor de torneos | `server/`: Cloudflare Worker con una sala (Durable Object) por torneo y otra por liga. Local: `npm install` y `npm run dev` en `server/`. Publicado como Worker `pulso-torneos` en `api.pulsotracker.com` (ver "Servidor de torneos") |
 | Web | https://pulsotracker.com (Cloudflare, Worker `pulso`: build `npm run build`, salida `dist`; cada push a `main` publica) |
 | Identificador (Android `applicationId` / iOS Bundle ID) | `com.angelzxz1.pulso` — **no cambiarlo** después de la primera subida a las tiendas |
 
@@ -41,14 +41,14 @@ npx cap open ios     # abre Xcode (solo en macOS)
 
 ```
 src/
-  app/          rutas: /nueva, /mesa, /jugador/:id, /menu, /partidas, /torneos, /torneo/:id, /entrar/:id, /resultados/:id
+  app/          rutas: /nueva, /mesa, /jugador/:id, /menu, /partidas, /torneos, /torneo/:id, /entrar/:id, /resultados/:id, /liga/:id
   state/        store Zustand, adaptador de storage (localStorage / Preferences), wake lock, vibración, orientación
   logic/        funciones puras con tests: clock.ts (§6), turns.ts, counters.ts, history.ts (deshacer, historial, partida terminada), dice.ts (§9), shake.ts, layout.ts (§8), game.ts
   components/   PlayerTile (large | normal | compact | tablet | wide), SeatGrid, LayoutPicker, CenterHub, Chips, HoldButton, Controls, DieFace
   screens/      NewGame, Table, PlayerPanel, Menu, Records
   styles/       tokens.css (§4), global.css
 e2e/            pruebas de Playwright
-server/         servidor de torneos (usa src/logic/live.ts y tournament.ts)
+server/         servidor de torneos (usa src/logic/live.ts, league.ts y tournament.ts)
 ```
 
 ## Servidor de torneos
@@ -70,7 +70,7 @@ npm run deploy                        # crea api.pulsotracker.com y admin.pulsot
 
 La web y la app lo usan por `.env.production` (`VITE_API_URL`). Después de cambiar algo en `server/` o en la lógica compartida: `npm run deploy` en `server/` **antes** de publicar la web.
 
-**Administrar torneos:** https://admin.pulsotracker.com. Con la contraseña se busca un torneo por su ID y se puede ocultar, quitar un nombre o borrarlo. La contraseña (14 caracteres o más) se pone o se cambia con doble clic en `server/poner-clave.cmd`. En local: `npm run dev:admin`.
+**Administrar torneos:** https://admin.pulsotracker.com. Con la contraseña se busca un torneo o una liga por su ID y se puede ocultar, quitar un nombre o borrarlo. La contraseña (14 caracteres o más) se pone o se cambia con doble clic en `server/poner-clave.cmd`. En local: `npm run dev:admin`.
 
 - Sin cuentas. El organizador tiene un código privado de 24 caracteres y los jugadores uno de 14; el servidor guarda solo el hash del código privado y de la clave de cada teléfono.
 - El organizador edita en su teléfono y el servidor acepta el cambio solo si parte de la última versión; si no, la app junta los cambios (`mergeTournament`) y reintenta. Los resultados se juntan mesa por mesa.
@@ -108,6 +108,12 @@ La web y la app lo usan por `.env.production` (`VITE_API_URL`). Después de camb
 - **Tamaño de la vida (cambio pedido):** Normal, Grande o Máxima, desde el Menú. Con las dos últimas el número llena el hueco libre de cada cuadro (unidades de contenedor) según cuántas cifras tenga. En Normal se achica solo si no cabe (3 cifras con 6 jugadores en un teléfono chico).
 - **Varios dados y sacudir (cambio pedido):** de 1 a 6 a la vez, con la suma. Sacudir lanza el último dado, solo con el Menú abierto, y viene apagado.
 - **Partidas guardadas (cambio pedido):** solo en el dispositivo, las últimas 200. Se guardan al elegir ganador en "Terminar partida", al quedar uno en pie o al empezar otra.
+- **Ligas (cambio pedido):** `/liga/:id`. Varios torneos suman en una tabla; las reglas las elige quien la crea (puntos del torneo o fijos por puesto, asistencia, mejores N, desempate, final por puntos o con mesa final). Viven en el servidor, sin conexión permanente (`/l/:id`).
+  - Códigos: el ID solo permite mirar; ID + 10 caracteres, sumar torneos y cambiar los propios; ID + 20, todo.
+  - Un torneo ligado se envía al terminar (o al volver la conexión) y otra vez si se corrige. Lógica en `src/logic/league.ts`, guardado aparte (`pulso-ligas`).
+  - Las personas se reconocen por el nombre, sin distinguir mayúsculas; quien creó la liga puede unir dos nombres.
+- **Lector de QR (cambio pedido):** `src/components/Scanner.tsx`, con `jsqr` (se descarga al abrirlo). Solo abre códigos de Pulso. El código escrito queda como respaldo.
+- **Enlaces en Android (cambio pedido):** los QR de `/entrar/`, `/resultados/` y `/liga/` abren la app si está instalada. Lo autoriza `public/.well-known/assetlinks.json`, que debe tener la huella de cada firma (ver `store/play/README.md`, prueba interna).
 - **Torneos, etapa 1 (cambio pedido):** `/torneos`, en un solo dispositivo y sin servidor; el organizador anota los resultados. Lógica en `src/logic/tournament.ts`, guardado aparte (`pulso-torneos`).
   - Mesas: `ceil(n / 4)`, lo más parejas posible (9 → 3-3-3, 10 → 4-3-3, 5 → 3-2). Primera ronda al azar; después por puntaje. Antes de empezar cada ronda se puede mover, intercambiar o retirar jugadores.
   - Reglas editables: rondas, puntos por puesto, empates en la mesa, igualdad en la tabla y tiempo. El tiempo es solo informativo hasta la etapa 2 (mesas conectadas).

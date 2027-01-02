@@ -2,11 +2,14 @@ import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { ConfirmSheet, Sheet, controls as c } from '../components/Controls';
 import { ChevronLeft, ChevronRight } from '../components/Icons';
+import { Scanner } from '../components/Scanner';
+import { champions, parseTarget, targetPath, type Target } from '../logic/league';
 import { showId, standings, type Tournament } from '../logic/tournament';
-import { parseCode } from '../logic/live';
 import { liveEnabled, recoverTournament } from '../state/live';
+import { LEAGUE_ERRORS, createLeague, unsent, useLeagues } from '../state/leagues';
 import { useApp } from '../state/store';
 import { useTournaments } from '../state/tournaments';
+import { torneos } from './League';
 import s from './Tournament.module.css';
 
 const date = new Intl.DateTimeFormat('es', { day: 'numeric', month: 'short', year: 'numeric' });
@@ -22,9 +25,28 @@ export function Tournaments() {
   const nav = useNavigate();
   const hasGame = useApp((st) => !!st.game);
   const { tournaments, links, joined, create, remove } = useTournaments();
-  const [entering, setEntering] = useState(false);
-  const [creating, setCreating] = useState(false);
+  const leagues = useLeagues((st) => st.leagues);
+  const [entering, setEntering] = useState<'scan' | 'type' | null>(null);
+  const [creating, setCreating] = useState<'tournament' | 'league' | null>(null);
   const [name, setName] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const open = (what: 'tournament' | 'league') => {
+    setName('');
+    setError('');
+    setCreating(what);
+  };
+  const submit = async () => {
+    const clean = name.trim();
+    if (!clean) return;
+    if (creating === 'tournament') return nav(`/torneo/${create(clean)}`);
+    setBusy(true);
+    setError('');
+    const made = await createLeague(clean);
+    setBusy(false);
+    if (typeof made === 'string') setError(LEAGUE_ERRORS[made]);
+    else nav(`/liga/${made.id}`);
+  };
   const [deleting, setDeleting] = useState<Tournament | null>(null);
 
   return (
@@ -71,34 +93,70 @@ export function Tournaments() {
           </ul>
         </section>
       )}
-      <button className={c.primary} onClick={() => setCreating(true)}>Crear torneo</button>
-      {liveEnabled && <button className={c.ghost} onClick={() => setEntering(true)}>Entrar con un código</button>}
-      {liveEnabled && <button className={c.ghost} onClick={() => nav('/resultados')}>Buscar resultados por ID</button>}
-      {entering && <EnterSheet onClose={() => setEntering(false)} />}
+      {Object.keys(leagues).length > 0 && (
+        <section className={s.section}>
+          <h2 className="section-label">Ligas</h2>
+          <ul className={s.list}>
+            {Object.entries(leagues).map(([id, { view: { league: l }, role }]) => (
+              <li key={id} className={s.item}>
+                <button className={s.open} onClick={() => nav(`/liga/${id}`)}>
+                  <span className={s.grow}>
+                    <span className={s.itemName}>{l.name}</span>
+                    <span className={s.help}>{l.endedAt ? `Ganó ${champions(l).join(', ')}` : torneos(l.entries.length)} · {role === 'owner' ? 'La organizas tú' : role ? 'Puedes sumar torneos' : 'Solo lectura'}</span>
+                  </span>
+                  <ChevronRight />
+                </button>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+      <button className={c.primary} onClick={() => open('tournament')}>Crear torneo</button>
+      {liveEnabled && (
+        <>
+          <button className={c.ghost} onClick={() => setEntering('scan')}>Leer código QR</button>
+          <div className={c.row}>
+            <button className={c.secondary} onClick={() => open('league')}>Crear liga</button>
+            <button className={c.secondary} onClick={() => nav('/resultados')}>Buscar por ID</button>
+          </div>
+        </>
+      )}
+      {entering === 'scan' && <Scanner onClose={() => setEntering(null)} onType={() => setEntering('type')}
+        onFound={(t) => (t.kind === 'organize' ? setEntering('type') : nav(targetPath(t)))} />}
+      {entering === 'type' && <EnterSheet onClose={() => setEntering(null)} />}
 
       {creating && (
-        <Sheet title="Crear torneo" onClose={() => setCreating(false)}>
+        <Sheet title={creating === 'league' ? 'Crear liga' : 'Crear torneo'} onClose={() => setCreating(null)}>
           <form
             className={s.form}
             onSubmit={(e) => {
               e.preventDefault();
-              if (name.trim()) nav(`/torneo/${create(name.trim())}`);
+              void submit();
             }}
           >
             <label className={c.field}>
-              <span className={c.fieldLabel}>Nombre del torneo</span>
+              <span className={c.fieldLabel}>{creating === 'league' ? 'Nombre de la liga' : 'Nombre del torneo'}</span>
               <input className={c.input} value={name} maxLength={40} onChange={(e) => setName(e.target.value)} autoComplete="off" required />
             </label>
+            {creating === 'league' && (
+              <>
+                <p className={s.help}>Una liga junta varios torneos en una sola tabla. Otras personas pueden sumar los suyos con un código.</p>
+                <p className={s.help}>
+                  Se guarda en el servidor de Pulso: los nombres de los torneos y los jugadores, y sus puntos. Cualquiera con el ID puede verla; después puedes ocultarla o borrarla. <a href="https://pulsotracker.com/privacidad" target="_blank" rel="noreferrer">Política de privacidad</a>
+                </p>
+              </>
+            )}
+            {error && <p className={s.warn} role="alert">{error}</p>}
             <div className={c.row}>
-              <button type="button" className={c.ghost} onClick={() => setCreating(false)}>Cancelar</button>
-              <button type="submit" className={c.primary} disabled={!name.trim()}>Crear</button>
+              <button type="button" className={c.ghost} onClick={() => setCreating(null)}>Cancelar</button>
+              <button type="submit" className={c.primary} disabled={!name.trim() || busy}>{busy ? 'Creando…' : 'Crear'}</button>
             </div>
           </form>
         </Sheet>
       )}
       {deleting && (
         <ConfirmSheet
-          title={`¿Borrar el torneo "${deleting.name}" con sus resultados?${links[deleting.id] ? ' En el servidor seguirá: para borrarlo también allí, ábrelo y usa Privacidad.' : ''}`}
+          title={`¿Borrar el torneo "${deleting.name}" con sus resultados?${links[deleting.id] ? ' En el servidor seguirá: para borrarlo también allí, ábrelo y usa Privacidad.' : ''}${unsent(deleting.id) ? ' Todavía no se envió a su liga: si lo borras, no contará.' : ''}`}
           confirmLabel="Borrar"
           onClose={() => setDeleting(null)}
           onConfirm={() => {
@@ -119,12 +177,13 @@ function EnterSheet({ onClose }: { onClose: () => void }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const submit = async () => {
-    const code = parseCode(text);
-    if (!code) return setError('El código no es correcto. Tiene 14 letras y números, o 24 si es el del organizador.');
-    if (code.role === 'player') {
+    const code: Target | null = parseTarget(text);
+    if (!code) return setError('El código no es correcto. Revisa que esté completo.');
+    if (code.kind === 'join') {
       join(code.id, code.key);
       return nav(`/entrar/${code.id}`);
     }
+    if (code.kind !== 'organize') return nav(targetPath(code));
     setBusy(true);
     setError('');
     try {
@@ -137,13 +196,13 @@ function EnterSheet({ onClose }: { onClose: () => void }) {
     }
   };
   return (
-    <Sheet title="Entrar con un código" onClose={onClose}>
+    <Sheet title="Escribir el código" onClose={onClose}>
       <form className={s.form} onSubmit={(e) => { e.preventDefault(); void submit(); }}>
         <label className={c.field}>
-          <span className={c.fieldLabel}>Código del torneo</span>
+          <span className={c.fieldLabel}>Código del torneo o la liga</span>
           <input className={c.input} value={text} onChange={(e) => setText(e.target.value)} placeholder="K7MQ-2XRD-ABC-234" autoCapitalize="characters" autoComplete="off" spellCheck={false} required />
         </label>
-        <p className={s.help}>Está debajo del QR del organizador. Con el código privado puedes organizar desde este teléfono.</p>
+        <p className={s.help}>Está debajo del QR. Con un código privado puedes organizar desde este teléfono.</p>
         {error && <p className={s.warn} role="alert">{error}</p>}
         <div className={c.row}>
           <button type="button" className={c.ghost} onClick={onClose}>Cancelar</button>

@@ -47,7 +47,7 @@ export type ServerMsg =
 
 export const JOIN_LENGTH = 6;
 export const ORG_LENGTH = 16;
-const ID_LENGTH = 8;
+export const ID_LENGTH = 8;
 
 export const isId = (v: string) => v.length === ID_LENGTH && [...v].every((ch) => ID_CHARS.includes(ch));
 
@@ -70,14 +70,14 @@ export function parseCode(text: string): { id: string; key: string; role: 'org' 
 
 /* ---------- Validar lo que llega de la red ---------- */
 
-const isObj = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
-const text = (v: unknown, max: number): v is string => typeof v === 'string' && v.length > 0 && v.length <= max;
-const num = (v: unknown, min: number, max: number): v is number => typeof v === 'number' && v >= min && v <= max;
-const int = (v: unknown, min: number, max: number): v is number => num(v, min, max) && Number.isInteger(v);
-const time = (v: unknown): v is number | null => v === null || int(v, 0, 1e14);
-const list = (v: unknown, max: number): v is unknown[] => Array.isArray(v) && v.length <= max;
-const keysOk = (v: Record<string, unknown>, keys: string[]) => Object.keys(v).length === keys.length && keys.every((k) => Object.hasOwn(v, k));
-const oneOf = (v: unknown, options: string[]) => typeof v === 'string' && options.includes(v);
+export const isObj = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
+export const text = (v: unknown, max: number): v is string => typeof v === 'string' && v.length > 0 && v.length <= max;
+export const num = (v: unknown, min: number, max: number): v is number => typeof v === 'number' && v >= min && v <= max;
+export const int = (v: unknown, min: number, max: number): v is number => num(v, min, max) && Number.isInteger(v);
+export const time = (v: unknown): v is number | null => v === null || int(v, 0, 1e14);
+export const list = (v: unknown, max: number): v is unknown[] => Array.isArray(v) && v.length <= max;
+export const keysOk = (v: Record<string, unknown>, keys: string[]) => Object.keys(v).length === keys.length && keys.every((k) => Object.hasOwn(v, k));
+export const oneOf = (v: unknown, options: string[]) => typeof v === 'string' && options.includes(v);
 
 /** Puestos de exactamente esos jugadores, con al menos un primero. */
 export function placesOk(v: unknown, ids: string[]): v is Record<string, number> {

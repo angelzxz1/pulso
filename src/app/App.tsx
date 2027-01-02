@@ -2,6 +2,7 @@ import { App as CapApp } from '@capacitor/app';
 import { useEffect, useRef, useState } from 'react';
 import { BrowserRouter, Navigate, Outlet, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
 import { Join } from '../screens/Join';
+import { LeagueScreen } from '../screens/League';
 import { Menu } from '../screens/Menu';
 import { NewGame } from '../screens/NewGame';
 import { PlayerPanel } from '../screens/PlayerPanel';
@@ -16,9 +17,11 @@ import { tableLock } from '../logic/tournamentGame';
 import { useKeepAwake } from '../state/hooks';
 import { runBackHandler } from '../state/back';
 import { liveEnabled, openLive, useLive } from '../state/live';
+import { syncLeagues, useLeagues } from '../state/leagues';
 import { isNative, lockOrientation } from '../state/platform';
 import { useApp } from '../state/store';
 import { useTournaments } from '../state/tournaments';
+import { linkPath } from './links';
 
 /** Mesa, panel y menú: la partida está en curso y la pantalla no se apaga. */
 function GameLayout() {
@@ -63,7 +66,7 @@ function HardwareBack() {
     const sub = CapApp.addListener('backButton', () => {
       if (runBackHandler()) return;
       const { pathname, hasGame } = where.current;
-      if (/^\/(torneo\/|entrar\/|resultados)/.test(pathname)) nav('/torneos', { replace: true });
+      if (/^\/(torneo\/|entrar\/|liga\/|resultados)/.test(pathname)) nav('/torneos', { replace: true });
       else if (hasGame && pathname !== '/mesa') nav('/mesa', { replace: true });
       else if (pathname === '/partidas' || pathname === '/torneos') nav('/nueva', { replace: true });
       else CapApp.minimizeApp().catch(() => {});
@@ -107,6 +110,50 @@ function LiveConnector() {
   return null;
 }
 
+/** Un QR o un enlace de pulsotracker.com abierto con la app instalada lleva a su pantalla. */
+function DeepLinks() {
+  const nav = useNavigate();
+  useEffect(() => {
+    if (!isNative) return;
+    // También llega el enlace con el que se abrió la app: el sistema lo guarda hasta que alguien escucha.
+    const sub = CapApp.addListener('appUrlOpen', ({ url }) => {
+      const path = linkPath(url);
+      if (path) nav(path);
+    });
+    return () => {
+      sub.then((h) => h.remove());
+    };
+  }, [nav]);
+  return null;
+}
+
+const SYNC_MS = 60_000;
+
+/** Los torneos terminados se envían a su liga en cuanto hay conexión. */
+function LeagueSync() {
+  const tournaments = useTournaments((s) => s.tournaments);
+  const links = useLeagues((s) => s.links);
+  const any = Object.keys(links).length > 0;
+  useEffect(() => {
+    if (any && liveEnabled) void syncLeagues();
+  }, [any, tournaments, links]);
+  useEffect(() => {
+    if (!any || !liveEnabled) return;
+    const wake = () => {
+      if (document.visibilityState === 'visible') void syncLeagues();
+    };
+    const timer = window.setInterval(wake, SYNC_MS);
+    window.addEventListener('online', wake);
+    document.addEventListener('visibilitychange', wake);
+    return () => {
+      clearInterval(timer);
+      window.removeEventListener('online', wake);
+      document.removeEventListener('visibilitychange', wake);
+    };
+  }, [any]);
+  return null;
+}
+
 /** Cada pantalla se abre desde arriba, aunque la anterior estuviera desplazada. */
 function ScrollToTop() {
   const { pathname } = useLocation();
@@ -117,12 +164,12 @@ function ScrollToTop() {
 }
 
 export function App() {
-  const ready = () => useApp.persist.hasHydrated() && useTournaments.persist.hasHydrated();
+  const ready = () => useApp.persist.hasHydrated() && useTournaments.persist.hasHydrated() && useLeagues.persist.hasHydrated();
   const [hydrated, setHydrated] = useState(ready);
   useEffect(() => {
     lockOrientation();
     const check = () => setHydrated(ready());
-    const unsubs = [useApp.persist.onFinishHydration(check), useTournaments.persist.onFinishHydration(check)];
+    const unsubs = [useApp.persist.onFinishHydration(check), useTournaments.persist.onFinishHydration(check), useLeagues.persist.onFinishHydration(check)];
     check();
     return () => unsubs.forEach((off) => off());
   }, []);
@@ -134,6 +181,8 @@ export function App() {
       <HardwareBack />
       <ScrollToTop />
       <LiveConnector />
+      <DeepLinks />
+      <LeagueSync />
       <Routes>
         <Route path="/" element={<Home />} />
         <Route path="/nueva" element={<NewGame />} />
@@ -141,6 +190,7 @@ export function App() {
         <Route path="/torneos" element={<Tournaments />} />
         <Route path="/torneo/:id" element={<TournamentScreen />} />
         {liveEnabled && <Route path="/resultados/:id?" element={<Results />} />}
+        {liveEnabled && <Route path="/liga/:id" element={<LeagueScreen />} />}
         <Route path="/entrar/:id" element={<Join />} />
         <Route element={<GameLayout />}>
           <Route path="/mesa" element={<Table />} />

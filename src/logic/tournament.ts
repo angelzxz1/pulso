@@ -93,10 +93,10 @@ export function tableSizes(n: number): number[] {
   return Array.from({ length: tables }, (_, i) => Math.floor(n / tables) + (i < n % tables ? 1 : 0));
 }
 
-const key = (name: string) => name.trim().toLocaleLowerCase('es');
+export const nameKey = (name: string) => name.trim().toLocaleLowerCase('es');
 
 export function nameTaken(t: Tournament, name: string, exceptId?: string): boolean {
-  return t.players.some((p) => p.id !== exceptId && key(p.name) === key(name));
+  return t.players.some((p) => p.id !== exceptId && nameKey(p.name) === nameKey(name));
 }
 
 /** Agrega los nombres que no estén ya en la lista. Solo antes de empezar. */
@@ -289,7 +289,7 @@ export function minutesFor(rules: TournamentRules, size: number): number {
 /** Excel separa con ";" donde los decimales llevan coma, y con "," en el resto. */
 export const csvSeparator = (locale?: string) => ((1.5).toLocaleString(locale).includes(',') ? ';' : ',');
 
-function toCsv(rows: (string | number)[][], sep: string): string {
+export function toCsv(rows: (string | number)[][], sep: string): string {
   const cell = (v: string | number) => {
     if (typeof v === 'number') return sep === ';' ? String(v).replace('.', ',') : String(v);
     // Un nombre que empieza con =, +, - o @ se abriría como fórmula.
